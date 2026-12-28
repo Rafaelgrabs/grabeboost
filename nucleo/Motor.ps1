@@ -90,7 +90,7 @@ namespace MB {
         public static void Mouse(int t1, int t2, int vel) { SystemParametersInfo(4, 0, new int[] { t1, t2, vel }, 0); }
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
         public static void Identidade(string id) { SetCurrentProcessExplicitAppUserModelID(id); }
-        // Tema escuro e cantos arredondados do Windows 11
+        // Tema escuro, e cantos arredondados no Windows 11. O Windows 10 ignora o que não conhece.
         public static void Moldura(IntPtr h) { int v = 1; DwmSetWindowAttribute(h, 20, ref v, 4); v = 2; DwmSetWindowAttribute(h, 33, ref v, 4); }
     }
 }
@@ -214,9 +214,19 @@ function Get-PlacasRede {
     return @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.MediaType -eq '802.3' })
 }
 
-# Um item do catálogo vira uma ou mais operações concretas neste PC.
+# ---------- Versão do Windows ----------
+# Abaixo da 2004 faltam no Windows comandos que o app usa: HAGS, armazenamento reservado e reinício de dispositivo pelo pnputil.
+$script:BuildMinimo = 19041
+function Test-Win11($pc) { return -not $pc.Build -or [int]$pc.Build -ge 22000 }   # sem leitura, vale o Windows 11
+function Get-MotivoWindows([int]$build) {
+    if ($build -le 0 -or $build -ge $script:BuildMinimo) { return '' }
+    return "Este Windows é antigo demais para o Grabe Boost (compilação $build). Ele precisa do Windows 10 versão 2004 ou mais novo, e o recomendado no Windows 10 é a 22H2. Nada foi mudado."
+}
+
+# Um item do catálogo vira uma ou mais operações concretas neste PC. Win = 10 ou 11: a operação só existe nesse Windows.
 function Expand-Ops($ajuste) {
     foreach ($o in $ajuste.Ops) {
+        if ($o.Win -and ($o.Win -eq 11) -ne (Test-Win11 (Get-PcEmCache))) { continue }
         if ($o.T -eq 'Nic') {
             foreach ($a in Get-PlacasRede) {
                 $existe = $script:Motor.Teste -or (Get-NetAdapterAdvancedProperty -Name $a.Name -RegistryKeyword $o.N -ErrorAction SilentlyContinue)
@@ -237,6 +247,7 @@ function Find-OpDoBackup($ajuste, $ops, [string]$chave) {
     foreach ($o in $ops) { if ((Get-ChaveOp $o) -eq $chave) { return $o } }
     $f = $chave.Split('|')
     foreach ($o in $ajuste.Ops) {
+        if ($o.Win -and (Get-ChaveOp $o) -eq $chave) { return $o }   # feito no Windows 10 e desfeito depois de passar para o 11
         if ($o.T -ne $f[0]) { continue }
         if ($o.T -eq 'Energia' -and $o.P -eq $f[1] -and $o.N -eq $f[2]) { return @{ T = 'Energia'; P = $o.P; N = $o.N; V = $o.V; Plano = $f[3] } }
         if ($o.T -eq 'Cs2' -and $o.N -eq $f[2] -and $f[1] -like '*\userdata\*\730\local\cfg\cs2_video.txt' -and (Test-Path -LiteralPath $f[1])) { return @{ T = 'Cs2'; P = $f[1]; N = $o.N; V = $o.V } }

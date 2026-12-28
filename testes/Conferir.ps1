@@ -5,6 +5,12 @@ $ErrorActionPreference = 'Stop'
 $saida = Join-Path $PSScriptRoot 'resultado.txt'; $leit = Join-Path $PSScriptRoot 'resultado-leitura.txt'
 $utf8 = New-Object Text.UTF8Encoding $false
 
+function Hide-Pessoa([string]$t, [string]$conta, [string]$pc) {
+    $t = $t -replace '(?i)([a-z]:\\+Users\\+)[^\\/:*?"<>|\r\n]+', '${1}(conta)'
+    foreach ($x in @($conta, '(conta)'), @($pc, '(pc)')) { if ($x[0].Length -ge 3) { $t = $t -replace "(?i)(?<![\w])$([regex]::Escape($x[0]))(?![\w])", $x[1] } }
+    return $t
+}
+
 if (-not $Leitura) {
     Write-Host 'Conferindo o Grabe Boost neste PC. Nada vai ser alterado. Leva alguns minutos.' -ForegroundColor Cyan
     foreach ($f in $saida, $leit) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
@@ -33,7 +39,13 @@ if (-not $Leitura) {
         [IO.File]::AppendAllText($saida, $txt, $utf8); Remove-Item -LiteralPath $t.Out, $t.Err -ErrorAction SilentlyContinue
     }
     [IO.File]::AppendAllText($saida, "`r`nFIM $(Get-Date -Format s)`r`n", $utf8)
-    Write-Host "`nPronto. O resultado está em testes\resultado.txt." -ForegroundColor Green
+    # O nome da conta e o do PC não ajudam a achar defeito. O resto ainda descreve a máquina.
+    foreach ($f in $saida, $leit) {
+        if (-not (Test-Path -LiteralPath $f)) { continue }
+        [IO.File]::WriteAllText($f, (Hide-Pessoa ([IO.File]::ReadAllText($f)) $env:USERNAME $env:COMPUTERNAME), $utf8)
+    }
+    Write-Host "`nPronto. Os resultados estão em testes\resultado.txt e testes\resultado-leitura.txt." -ForegroundColor Green
+    Write-Host 'Eles descrevem este PC: peças, programas e ajustes. Mande só em conversa particular, nunca em público.' -ForegroundColor Yellow
     return
 }
 

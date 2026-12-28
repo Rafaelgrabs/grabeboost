@@ -48,6 +48,11 @@ if (($RaizTeste -or $Preparo) -and -not $Captura) { throw '-RaizTeste e -Preparo
 $DadosTeste = if ($RaizTeste) { Join-Path $Captura 'dados' } else { '' }
 Initialize-Motor -Sid $Sid -PastaDados $DadosTeste -RaizTeste $RaizTeste
 if ($Preparo) { . $Preparo }
+# Windows antigo demais: não abre. Desfazer continua permitido.
+if (-not $Captura -and -not $DesfazerTudo) {
+    $motivo = Get-MotivoWindows ([int](Read-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' 'CurrentBuildNumber'))
+    if ($motivo) { if (-not $Escondido) { [Windows.MessageBox]::Show($motivo, $NomeApp) | Out-Null }; exit }
+}
 
 # A janela é uma só, e "Desfazer tudo" não pode gravar junto com ela.
 # Mesmo nome da versão antiga (MeuBoost), de propósito: as duas usam o mesmo backup e não podem ficar abertas juntas.

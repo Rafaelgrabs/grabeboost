@@ -223,6 +223,8 @@ function Test-TwX3dDuplo([string]$cpu) { return $cpu -match '(?<!\d)(79[05]0X3D|
 function Get-TwNomeCpu { return [string](Read-Reg 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' 'ProcessorNameString') }
 function Test-TwPacoteProtegido([string]$nome) { return $nome -like 'Microsoft.XboxGamingOverlay*' -and (Test-TwX3dDuplo (Get-TwNomeCpu)) }
 function Test-TwWin11($pc) { return [int]$pc.Build -ge 22000 }
+# Marca a operação que só existe no Windows 10 ou no 11. O motor pula a do outro.
+function Limit-TwWin([int]$win, $op) { $op.Win = $win; return $op }
 # Depois de aplicado e reiniciado, o Windows passa a dizer que não há Espera Moderna: o próprio valor gravado conta.
 function Test-TwTemS0([string]$p, [string]$n) { if ($null -ne (Read-Reg $p $n)) { return $true }; return Test-TwEsperaModerna }
 
@@ -654,8 +656,9 @@ function Get-TwAjustes {
     $script:TwGrupo = 'Privacidade e segurança'
     $apps = 'Microsoft.BingNews', 'Microsoft.BingWeather', 'Microsoft.BingSearch', 'Microsoft.GetHelp', 'Microsoft.Getstarted', 'Microsoft.MicrosoftOfficeHub', 'Microsoft.MicrosoftSolitaireCollection',
         'Microsoft.People', 'Microsoft.WindowsFeedbackHub', 'Microsoft.WindowsMaps', 'Microsoft.ZuneVideo', 'Microsoft.MixedReality.Portal', 'Microsoft.Microsoft3DViewer', 'Microsoft.SkypeApp',
-        'Microsoft.PowerAutomateDesktop', 'Microsoft.Todos', 'Microsoft.Copilot', 'Clipchamp.Clipchamp', 'MSTeams', 'Microsoft.Windows.DevHome'
-    New-Tw 'debloat-windows' 'E74D' 'Remover apps que vêm com o Windows' 'Tira da sua conta: Notícias, Clima, Paciência, Mapas, Copilot, Clipchamp, Teams, To Do, Power Automate, Skype, Filmes e TV e outros. Loja, Fotos, Calculadora, Bloco de Notas e Xbox ficam.' @(
+        'Microsoft.PowerAutomateDesktop', 'Microsoft.Todos', 'Microsoft.Copilot', 'Clipchamp.Clipchamp', 'MSTeams', 'Microsoft.Windows.DevHome',
+        'Microsoft.549981C3F5F10', 'Microsoft.Print3D'   # Cortana e Print 3D, do Windows 10
+    New-Tw 'debloat-windows' 'E74D' 'Remover apps que vêm com o Windows' 'Tira da sua conta: Notícias, Clima, Paciência, Mapas, Copilot, Clipchamp, Teams, To Do, Power Automate, Skype, Filmes e TV, Cortana e outros. Loja, Fotos, Calculadora, Bloco de Notas e Xbox ficam.' @(
         foreach ($p in $apps) { New-TwFunc 'pacote' $p 'ok' $script:TwLerPacote $script:TwGravarPacote }) @{ Curto = 'Apps de fábrica'; Risco = 'arriscado'; Lento = $true
         Avisos = { param($pc)
             'Desfazer reinstala os apps, mas os dados deles, como recordes e projetos do Clipchamp, se perdem. Se o Windows não tiver mais a cópia, será preciso baixar da Microsoft Store.'
@@ -699,7 +702,9 @@ function Get-TwAjustes {
         New-TwReg "$polU\Explorer" 'DisableSearchBoxSuggestions' 1 0) @{ Curto = 'Sugestões da Loja'; Selo = 'testar'; Explorer = $true
         Avisos = { param($pc) if ([int]$pc.Build -ge 26100) { 'Há relatos de que versões recentes ainda mostram itens da Loja mesmo assim. O jeito que bloqueia de vez mexe na pasta da Loja e pode quebrá-la, por isso ficou de fora.' } } }
     New-Tw 'remove-ms-bing-integration' 'E721' 'Tirar o Bing da busca do Windows' 'A busca do Iniciar mostra só o que está no PC, sem resultados da web nem destaques do dia.' @(
-        New-TwReg $busca 'BingSearchEnabled' 0 1
+        # Da versão 2004 em diante, o Windows 10 ignora BingSearchEnabled e obedece à regra do Explorer.
+        Limit-TwWin 11 (New-TwReg $busca 'BingSearchEnabled' 0 1)
+        Limit-TwWin 10 (New-TwReg "$polU\Explorer" 'DisableSearchBoxSuggestions' 1 0)
         New-TwReg "$pol\Windows Search" 'ConnectedSearchUseWeb' 0 1
         New-TwReg "$pol\Windows Search" 'DisableWebSearch' 1 0
         New-TwReg "$pol\Windows Search" 'EnableDynamicContentInWSB' 0 1) @{ Curto = 'Bing na busca'; Explorer = $true }
@@ -736,9 +741,11 @@ function Get-TwAjustes {
         New-TwReg $adv 'TaskbarAl' 0 1) @{ Curto = 'Barra à esquerda'; Explorer = $true; Requisitos = $win11 }
     New-Tw 'hide-taskbar-search' 'E721' 'Esconder a busca da barra de tarefas' 'Tira a caixa de pesquisa. Você ainda busca abrindo o Iniciar e digitando.' @(
         New-TwReg $busca 'SearchboxTaskbarMode' 0) @{ Curto = 'Busca na barra'; Explorer = $true }
-    New-Tw 'hide-taskview-and-widgets' 'ECA5' 'Esconder Visão de Tarefas e Widgets' 'Tira os dois botões da barra e encerra o painel de notícias e clima, o que libera um pouco de memória. Win+Tab continua.' @(
-        New-TwReg 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 0 1
-        New-TwReg $adv 'ShowTaskViewButton' 0 1) @{ Id = 'widgets'; Curto = 'Widgets'; Reinicio = $true; Depois = { Update-TwTela } }
+    New-Tw 'hide-taskview-and-widgets' 'ECA5' 'Esconder Visão de Tarefas e Widgets' 'Tira os dois botões da barra e encerra o painel de notícias e clima, que no Windows 10 se chama Notícias e interesses. Libera um pouco de memória. Win+Tab continua.' @(
+        Limit-TwWin 11 (New-TwReg 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 0 1)
+        Limit-TwWin 10 (New-TwReg "$pol\Windows Feeds" 'EnableFeeds' 0 1)
+        New-TwReg $adv 'ShowTaskViewButton' 0 1) @{ Id = 'widgets'; Curto = 'Widgets'; Reinicio = $true; Depois = { Update-TwTela }
+        Avisos = { param($pc) if (-not (Test-Win11 $pc)) { 'A Microsoft só garante esta opção no Windows 10 Pro. Se o painel continuar no Home, desligue nele: botão direito na barra > Notícias e interesses.' } } }
     New-Tw 'hide-start-menu-recommendations' 'E8FD' 'Esconder "Recomendados" do Iniciar' 'Some com a lista de arquivos e apps recentes do menu Iniciar. Nas versões Home e Pro mais antigas, a área pode ficar vazia em vez de sumir.' @(
         New-TwReg "$pol\Explorer" 'HideRecommendedSection' 1 0
         New-TwReg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Start' 'ShowRecentSection' 0 1
@@ -759,7 +766,7 @@ function Get-TwAjustes {
     New-Tw 'disable-notification-center' 'EA8F' 'Desligar notificações e a central' 'Nenhum aviso aparece na tela, e o painel de notificações com o calendário deixa de abrir.' @(
         New-TwReg "$polU\Explorer" 'DisableNotificationCenter' 1 0
         New-TwReg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications' 'ToastEnabled' 0 1) @{ Curto = 'Notificações'; Risco = 'atencao'; Sessao = $true
-        Avisos = { param($pc) 'Você também deixa de ver avisos de segurança e de bateria. Para jogar, o Não Incomodar do Windows costuma bastar.' } }
+        Avisos = { param($pc) 'Você também deixa de ver avisos de segurança e de bateria. Para jogar, o Não Incomodar (no Windows 10, Assistente de foco) costuma bastar.' } }
     New-Tw 'disable-lockscreen' 'E72E' 'Pular a tela de bloqueio' 'Vai direto para a senha ou o PIN, sem a imagem antes.' @(
         New-TwReg "$pol\Personalization" 'NoLockScreen' 1 0) @{ Curto = 'Tela de bloqueio' }
     New-Tw 'disable-lockscreen-tips' 'E72E' 'Sem dicas na tela de bloqueio' 'Tira curiosidades, dicas e anúncios da imagem de bloqueio.' @(

@@ -42,7 +42,7 @@ Confirm-Que 'Desfazer remove o valor criado' ($null -eq (Read-Reg 'HKCU:\System\
 
 # Recomendados e Desfazer tudo
 Step-Pagina 'inicio'; Invoke-Clique $ui.btRecomendados; $f = @((Read-Backup).Keys)
-Confirm-Que 'recomendados aplicados' ($f -contains 'gravacao' -and $f -contains 'p2p' -and $f -contains 'janela')
+Confirm-Que 'recomendados aplicados' ($f -contains 'gravacao' -and $f -contains 'p2p' -and ($f -contains 'janela') -ne [bool]$script:Falso10)   # no Windows 10 este não existe
 Confirm-Que 'arriscado nunca entra nos recomendados' (-not @($script:Catalogo | Where-Object { $_.Risco -eq 'arriscado' -and $f -contains $_.Id }).Count)
 Confirm-Que 'o que já estava certo não ganha backup' ($f -notcontains 'modojogo')
 Step-Pagina 'backup'; Invoke-Linha 'feitos' '1'

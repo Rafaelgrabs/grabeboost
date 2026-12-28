@@ -7,7 +7,7 @@
 **Otimizador de PC para Windows, feito para quem joga CS2.**<br>
 Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você quiser.
 
-![Windows](https://img.shields.io/badge/Windows-11-0078D4)
+![Windows](https://img.shields.io/badge/Windows-10%20e%2011-0078D4)
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE)
 ![Interface](https://img.shields.io/badge/interface-WPF-FF5A3C)
 ![Status](https://img.shields.io/badge/status-em%20teste-FFB454)
@@ -24,7 +24,19 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 
 ## Novidades
 
-### 28/12/2026 · Mais proteção e Modo Jogo sozinho
+### 28/12/2026 · Windows 10
+
+- **Funciona a partir do Windows 10 2004.** A versão recomendada no Windows 10 é a 22H2. Em versões mais antigas, o app avisa e não abre, porque faltam comandos do Windows que ele usa. Desfazer continua permitido.
+- **Cada Windows com a sua chave.** Notícias e interesses, que no Windows 11 virou Widgets, e a busca do Bing usam o caminho certo em cada versão. Dá para desfazer mesmo depois de atualizar do 10 para o 11.
+- **O que só existe no 11 fica marcado.** Esses ajustes aparecem como "Não se aplica".
+- **Remover apps** agora inclui a Cortana e o Print 3D.
+- **Conferência com menos dados pessoais.** O `Conferir.cmd` troca o nome da conta e o do PC nos resultados.
+
+<img src="docs/telas/windows10.png" width="900" alt="Página Análise de saúde num Windows 10 de exemplo, com o aviso sobre a versão que o FACEIT aceita">
+
+<details>
+<summary><b>28/12/2026 · Mais proteção e Modo Jogo sozinho</b></summary>
+<br>
 
 - **Ponto de restauração obrigatório.** Antes de ligar um ajuste, o app confere se há um ponto do Windows das últimas 24 horas e cria um se faltar. Sem ele, nenhum ajuste é ligado. Desfazer continua livre.
 - **Bandeja e Abrir com o Windows.** O app pode ficar ao lado do relógio e abrir junto com o Windows, para o Modo Jogo funcionar sem você lembrar. As duas opções começam desligadas.
@@ -37,6 +49,8 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 <img src="docs/telas/backup.png" width="900" alt="Página Backup, com os pontos de restauração e o histórico do que foi feito">
 <br><br>
 <img src="docs/telas/config.png" width="900" alt="Página Configurações, com as opções de bandeja, Abrir com o Windows e ponto de restauração obrigatório">
+
+</details>
 
 <details>
 <summary><b>28/12/2026 · Primeira publicação</b></summary>
@@ -115,7 +129,7 @@ Para não precisar lembrar, ligue **Abrir com o Windows** em Configurações. O 
 
 ## Instalar
 
-**Você precisa de:** Windows 11, permissão de administrador e o PowerShell 5.1, que já vem no Windows. No Windows 10 o app ainda não foi testado, e parte dos ajustes não se aplica.
+**Você precisa de:** Windows 11 ou Windows 10 a partir da versão 2004 (de preferência a 22H2), permissão de administrador e o PowerShell 5.1, que já vem no Windows. Para ver a sua versão, aperte `Win + R` e digite `winver`.
 
 1. Clique em **Code > Download ZIP** no topo desta página.
 2. Clique com o botão direito no ZIP, abra **Propriedades**, marque **Desbloquear** se a opção aparecer e confirme.
@@ -134,6 +148,16 @@ Para ter um ícone na área de trabalho, abra `Criar atalho.cmd`.
 3. Desligue a mesma chave e veja se ela volta.
 4. Deu certo? No **Início**, use **Otimizar agora** para aplicar os recomendados. A internet pode cair por alguns segundos.
 5. Reinicie o PC. Alguns ajustes só valem depois disso.
+
+### Vai ajudar a testar?
+
+1. Antes de ligar qualquer ajuste, abra `Conferir.cmd` e aceite o pedido de administrador. Ele não liga nenhum ajuste e leva alguns minutos.
+2. Quando aparecer "Pronto", os resultados estarão em `testes\resultado.txt` e `testes\resultado-leitura.txt`.
+3. Mande os dois arquivos em conversa particular para quem pediu o teste.
+4. Só então siga o **Primeiro uso** acima e anote o que não voltou ao normal.
+
+> [!IMPORTANT]
+> Nunca poste esses arquivos numa issue ou em outro lugar público. O nome da conta e o do PC são trocados, mas eles ainda descrevem suas peças, seus programas e seus ajustes.
 
 ### Desfazer e remover
 
@@ -169,10 +193,11 @@ O histórico fica só no seu PC.
 
 | Item | Situação |
 |---|---|
-| Testes automáticos com registro e sistema simulados | ✅ 1.288 verificações passaram |
-| Cliques na janela com um PC de exemplo | ✅ 67 verificações passaram |
+| Testes automáticos com registro e sistema simulados | ✅ 1.569 verificações passaram |
+| Cliques na janela com um PC de exemplo | ✅ 67 verificações passaram em cada modo, Windows 10 e 11 simulados |
 | Conferência só de leitura num Windows 11 real | ✅ Sem falhas, numa versão anterior a esta |
 | Abrir esta versão e o `.exe` num Windows real | ⏳ Falta confirmar |
+| Qualquer uso num Windows 10 real | ⏳ Falta confirmar |
 | Ligar e desfazer ajustes num Windows real | ⏳ Falta confirmar |
 | Ponto de restauração, bandeja e Abrir com o Windows num Windows real | ⏳ Falta confirmar |
 | Consulta do driver NVIDIA e atestação do TPM num Windows real | ⏳ Falta confirmar |
@@ -229,8 +254,7 @@ Um ajuste é um bloco de dados com nome, texto, selo e as operações que ele fa
 
 **Rodar os testes:** abra `Conferir.cmd`. Ele testa com dados simulados, lê o estado do seu PC sem mudar os ajustes, consulta o driver no site da NVIDIA e grava o resultado em `testes\resultado.txt` e `testes\resultado-leitura.txt`.
 
-> [!IMPORTANT]
-> Esses dois arquivos têm informações do seu PC. Leia antes de colar em uma issue.
+Esses dois arquivos descrevem o seu PC: não os poste em público.
 
 Achou um problema? [Abra uma issue](https://github.com/Rafaelgrabs/grabeboost/issues) com a versão do Windows, o ajuste e o que aconteceu.
 

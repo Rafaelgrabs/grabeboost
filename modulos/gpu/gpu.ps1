@@ -370,13 +370,13 @@ function Get-GpuBiosEstado($d) {
     }
 
     $v = @(Get-GpuCim 'Win32_EncryptableVolume' 'root\cimv2\Security\MicrosoftVolumeEncryption')
-    if (-not $v.Count) { New-GpuLinhaBios 'bitlocker' 'BitLocker' 'Sem leitura' 'desconhecido' 'Confira em Configurações > Criptografia do dispositivo antes de mexer na BIOS.' }
+    if (-not $v.Count) { New-GpuLinhaBios 'bitlocker' 'BitLocker' 'Sem leitura' 'desconhecido' 'Procure por BitLocker no menu Iniciar e confira antes de mexer na BIOS.' }
     else {
         $l = @($v | Where-Object { $_.ProtectionStatus -eq 1 } | ForEach-Object { $_.DriveLetter })
         # 2 = desconhecido, por exemplo um disco bloqueado
         $x = @($v | Where-Object { $_.ProtectionStatus -eq 2 }).Count
         if ($l.Count) { New-GpuLinhaBios 'bitlocker' 'BitLocker' "Ligado em $($l -join ', ')" 'atencao' 'Antes de mudar a BIOS, salve a chave de recuperação (aka.ms/myrecoverykey) e suspenda o BitLocker. Sem ela, você pode perder o acesso aos arquivos.' }
-        elseif ($x) { New-GpuLinhaBios 'bitlocker' 'BitLocker' 'Não identificado' 'desconhecido' 'Confira em Configurações > Criptografia do dispositivo antes de mexer na BIOS.' }
+        elseif ($x) { New-GpuLinhaBios 'bitlocker' 'BitLocker' 'Não identificado' 'desconhecido' 'Procure por BitLocker no menu Iniciar e confira antes de mexer na BIOS.' }
         else { New-GpuLinhaBios 'bitlocker' 'BitLocker' 'Desligado' 'ok' 'Mudar a BIOS não vai pedir chave de recuperação.' }
     }
 
@@ -392,7 +392,7 @@ function Get-GpuBiosEstado($d) {
 
 $script:GpuBiosPassos = @(
     'Salve a chave de recuperação do BitLocker, se ele estiver ligado, e suspenda a proteção.'
-    'Feche tudo. Em Configurações > Sistema > Recuperação, escolha Inicialização avançada e depois Configurações de firmware UEFI. Ou aperte Del ou F2 ao ligar o PC.'
+    'Feche tudo. Em Configurações > Sistema > Recuperação (no Windows 10, Atualização e Segurança > Recuperação), escolha Inicialização avançada e depois Configurações de firmware UEFI. Ou aperte Del ou F2 ao ligar o PC.'
     'Tire uma foto de cada tela antes de mudar. Se a sua BIOS permite salvar um perfil, salve um.'
     'Mude uma coisa por vez, salve com F10 e teste o Windows e um jogo antes da próxima.'
     'Se o PC não ligar, desligue da tomada e limpe a CMOS pelo jumper ou pela bateria, como mostra o manual da placa.'

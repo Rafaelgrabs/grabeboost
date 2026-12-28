@@ -837,6 +837,7 @@ function Get-ManutNvidia {
     $pag = "$($d.DetailsURL)"; $u = $null
     if (-not ([uri]::TryCreate($pag, 'Absolute', [ref]$u) -and $u.Scheme -eq 'https' -and $u.Host -match '(^|\.)nvidia\.com$')) { $pag = '' }   # só abre endereço da própria NVIDIA
     $o = if ([version]$v -gt [version]$inst) { & $sai 'novo' "Há a versão $v. Você usa a $inst." $v $pag } else { & $sai 'emdia' "Você usa a $inst, e a mais nova no site é a $v." $v $pag }
+    if (-not (Test-Win11 $pc)) { $o.Texto += ' No Windows 10, desde outubro de 2026 a NVIDIA só lança correções de segurança.' }
     $dt = [datetime]::MinValue; if ([datetime]::TryParse("$($d.ReleaseDateTime)", [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$dt)) { $o.Data = $dt }
     return $o
 }
@@ -1200,7 +1201,7 @@ function Install-ManutApp([string]$Id, [ValidateSet('winget', 'choco')][string]$
     }
     if (-not $e) { throw 'O winget não está neste Windows. Instale "Instalador de Aplicativo" pela Microsoft Store.' }
     $u = [Text.Encoding]::UTF8; $base = @('--id', $Id, '--exact', '--source', 'winget', '--accept-source-agreements', '--disable-interactivity')
-    if ((Invoke-ManutPrograma -Arquivo $e -Argumentos (@('show') + $base) -LimiteSeg 120 -Codificacao $u).Codigo -ne 0) { throw "O winget não encontrou $Id." }
+    if ((Invoke-ManutPrograma -Arquivo $e -Argumentos (@('show') + $base) -LimiteSeg 120 -Codificacao $u).Codigo -ne 0) { throw "O winget não encontrou $Id. Se outros programas também falham, o winget pode ser antigo: atualize o Instalador de Aplicativo pela Microsoft Store." }
     $r = Invoke-ManutPrograma -Arquivo $e -Argumentos (@('install') + $base + @('--silent', '--accept-package-agreements')) -LimiteSeg 1800 -Codificacao $u
     if ($r.Codigo -eq -1978335189) { return "$Id já está instalado e atualizado." }   # 0x8A15002B
     if ($r.Codigo -ne 0) { throw "O winget não instalou $Id (código 0x$($r.Codigo.ToString('X8'))). $(Get-ManutFimTexto $r.Saida)" }

@@ -3,9 +3,11 @@ if (-not $script:Motor.Teste) { throw 'Dados.ps1 só serve com -RaizTeste.' }
 $script:Motor.Admin = $true; $script:FuncFalso = @{}
 foreach ($a in $script:Catalogo) { foreach ($o in $a.Ops) { if ($o.T -eq 'Func') { $o.Ler = { param($o) $script:FuncFalso["$($o.P)|$($o.N)"] }; $o.Gravar = { param($o, $valor) $script:FuncFalso["$($o.P)|$($o.N)"] = $valor } } }; if ($a.Id -like 'mn-*' -or $a.Id -like 'cs2-*') { $a.Requisitos = $null } }
 $script:FuncFalso['tcp|congestionamento'] = 'sem-bbr'; $script:FuncFalso['dns|placas'] = 'v4=;v6='; $script:FuncFalso['steam-localconfig|LaunchOptions do CS2'] = '-high -threads 9 +fps_max 0'
+# windows10.txt na pasta de dados simula um Windows 10 22H2
+$script:Falso10 = Test-Path -LiteralPath (Join-Path $script:Motor.Dados 'windows10.txt')
 function Get-DadosPc {
     $script:Motor.Pc = [pscustomobject]@{ Notebook = $false; Cpu = 'AMD Ryzen 5 5600'; Nucleos = '6 núcleos, 12 threads'; Gpu = 'NVIDIA GeForce RTX 4060'; Driver = '596.21'; Hz = 144; HzMax = 144; Tela = '1920 x 1080'; RamGB = 32; RamPentes = 2; RamVel = 3200; RamNominal = 3200
-        Placa = 'B550M'; PlacaMarca = 'Gigabyte'; Bios = 'F1'; BiosData = [datetime]'2025-06-10'; So = 'Windows 11 Pro'; Build = '26300'; Boot = (Get-Date).AddHours(-3); Hvci = $true; SecureBoot = $true; Tpm = $true; Bar1 = 256; Uefi = $true; Trim = $true; LivrePct = 41; LivreGB = 382; Faceit = $true
+        Placa = 'B550M'; PlacaMarca = 'Gigabyte'; Bios = 'F1'; BiosData = [datetime]'2025-06-10'; So = $(if ($script:Falso10) { 'Windows 10 Pro' } else { 'Windows 11 Pro' }); Build = $(if ($script:Falso10) { '19045' } else { '26300' }); Boot = (Get-Date).AddHours(-3); Hvci = $true; SecureBoot = $true; Tpm = $true; Bar1 = 256; Uefi = $true; Trim = $true; LivrePct = 41; LivreGB = 382; Faceit = $true
         Pesados = @([pscustomobject]@{ Nome = 'chrome'; MB = 1840 }, [pscustomobject]@{ Nome = 'Discord'; MB = 512 }); Disco = 'SSD NVMe 1 TB' }
     return $script:Motor.Pc
 }

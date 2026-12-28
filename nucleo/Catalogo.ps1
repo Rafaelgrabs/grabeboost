@@ -25,7 +25,7 @@ $script:Catalogo = @(
        Ops = @(@{ T = 'Reg'; P = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'; N = 'DODownloadMode'; K = 'DWord'; V = 0 }) }
     @{ Id = 'janela'; Icone = 'E7C4'; Curto = 'Jogos em janela'; Pagina = 'windows'; Selo = 'funciona'; Rec = $true; Nome = 'Otimizações para jogos em janela'
        Texto = 'Reduz a latência de jogos DirectX 10 e 11 em janela ou janela sem borda, segundo a Microsoft. Em tela cheia não muda nada. Só existe no Windows 11.'
-       Requisitos = { param($pc) -not $pc.Build -or [int]$pc.Build -ge 22000 }
+       Requisitos = { param($pc) Test-Win11 $pc }
        Ops = @(@{ T = 'Dx'; P = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'; N = 'SwapEffectUpgradeEnable'; V = 1 }) }
     @{ Id = 'modojogo'; Icone = 'E7FC'; Curto = 'Modo de Jogo'; Pagina = 'windows'; Selo = 'pequeno'; Rec = $true; Nome = 'Modo de Jogo'
        Texto = 'Segura o Windows Update e tarefas de fundo enquanto você joga. Já vem ligado de fábrica.'
@@ -38,7 +38,9 @@ $script:Catalogo = @(
            @{ T = 'Reg'; P = 'HKCU:\Control Panel\Mouse'; N = 'MouseThreshold2'; K = 'String'; V = '0'; D = '10' }) }
     @{ Id = 'widgets'; Icone = 'ECA5'; Curto = 'Widgets'; Pagina = 'windows'; Selo = 'gosto'; Rec = $false; Reinicio = $true; Nome = 'Remover o painel de Widgets'
        Texto = 'Encerra os processos de notícias e clima que ficam abertos. Libera um pouco de memória. Vale após reiniciar.'
-       Ops = @(@{ T = 'Reg'; P = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'; N = 'AllowNewsAndInterests'; K = 'DWord'; V = 0; D = 1 }) }
+       Ops = @(
+           @{ T = 'Reg'; P = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'; N = 'AllowNewsAndInterests'; K = 'DWord'; V = 0; D = 1; Win = 11 }
+           @{ T = 'Reg'; P = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Feeds'; N = 'EnableFeeds'; K = 'DWord'; V = 0; D = 1; Win = 10 }) }
     @{ Id = 'transparencia'; Icone = 'E706'; Curto = 'Transparência'; Pagina = 'windows'; Selo = 'gosto'; Rec = $false; Nome = 'Desligar transparência das janelas'
        Texto = 'Deixa a área de trabalho mais leve. Não muda o FPS em tela cheia.'
        Ops = @(@{ T = 'Reg'; P = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'; N = 'EnableTransparency'; K = 'DWord'; V = 0; D = 1 }) }

@@ -414,7 +414,8 @@ $script:ModojogoAjustes = @(
        Avisos = { param($d) 'Se o sinal cair durante o jogo, o Windows pode demorar mais para achar outra rede.' }
        Ops = @(@{ T = 'Func'; P = 'mj'; N = 'wifi'; V = 'desligada'; Ler = $script:ModojogoLerWifi; Gravar = $script:ModojogoGravarWifi }) }
     @{ Id = 'mj-timer'; Icone = 'E916'; Curto = 'Timer de 0,5 ms'; Nome = 'Segurar o timer no mínimo'; Pagina = 'modojogo'; Grupo = 'Durante o jogo'; Selo = 'testar'; Rec = $false; Risco = 'seguro'; AoVivo = $true; Padrao = $false
-       Texto = 'Pede ao Windows o relógio mais fino que ele aceita, perto de 0,5 ms. Desde 2020 esse pedido vale só para o programa que pede, então sozinho não muda o timer do jogo.'
+       Texto = 'Pede ao Windows o relógio mais fino que ele aceita, perto de 0,5 ms. Desde 2020 esse pedido vale só para o programa que pede, então sozinho não muda o timer do jogo. No Windows 10 não há como estender o pedido ao jogo.'
+       Requisitos = { param($d) Test-Win11 $d }
        Avisos = {
            param($d)
            if ((Read-Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel' 'GlobalTimerResolutionRequests') -ne '1') { 'Só alcança o jogo com o ajuste de timer global ligado, no Windows 11, e o PC reiniciado.' }
