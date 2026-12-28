@@ -25,9 +25,16 @@ foreach ($p in $script:Paginas) { Step-Pagina $p.Id; Confirm-Que "página $($p.I
 $todas = @(foreach ($p in $script:Paginas) { Step-Pagina $p.Id; $ui.lstSecoes.ItemsSource | ForEach-Object { $_.Itens } | ForEach-Object { $_.Id } })
 Confirm-Que 'todo ajuste visível aparece em alguma página' (-not @($script:Estados.Keys | Where-Object { $script:Estados[$_] -and $todas -notcontains $_ }).Count)
 
-# Ligar e desfazer um ajuste
+# Ponto de restauração: sem ele nada muda; com a proteção desligada, a tela oferece ligar
+$desl = Join-Path $script:Motor.Dados 'desligada.txt'; [IO.File]::WriteAllText($desl, '1')
 Step-Pagina 'tweaks'; Confirm-Que 'chave começa desligada' (-not (Test-Ligada 'gravacao'))
-Invoke-Linha 'gravacao'
+$script:RespostaDialogo = $false; $script:UltimoDialogo = ''; Invoke-Linha 'gravacao'
+Confirm-Que 'sem ponto, nada muda e a tela explica' ($script:UltimoDialogo -match 'Proteção do Sistema' -and $null -eq (Read-Reg 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled') -and -not (Test-Ligada 'gravacao') -and -not $script:Mudando.Count)
+$script:RespostaDialogo = $true; Invoke-Linha 'gravacao'
+Confirm-Que 'ligar a proteção continua o que foi pedido' (-not (Test-Path -LiteralPath $desl) -and $script:PontoAte -gt (Get-Date))
+Step-Pagina 'backup'; Confirm-Que 'um só ponto foi criado' (@((Get-Extra 'pontos').Pontos | Where-Object { $_.Nome -eq 'Antes do Grabe Boost' }).Count -eq 1); Step-Pagina 'tweaks'
+
+# Ligar e desfazer um ajuste
 Confirm-Que 'clique grava no registro' ((Read-Reg 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled') -eq '0')
 Confirm-Que 'chave ligada só depois de reler' (Test-Ligada 'gravacao')
 Step-Pagina 'backup'; Invoke-Linha 'volta:gravacao'
@@ -89,7 +96,15 @@ Step-Pagina 'utilitarios'; Invoke-Linha 'g:DNS' '1'; Confirm-Que 'medição de D
 $script:RespostaTeste = '9.9.9.9 149.112.112.112'; Invoke-Linha 'g:DNS' '2'; Confirm-Que 'DNS personalizado guardado' (Test-Path -LiteralPath (Join-Path $script:Motor.Dados 'dns-personalizado.json'))
 Step-Pagina 'jogos'; $script:RespostaTeste = 'C:\Jogos\outro.exe'; Invoke-Linha 'jogo:novo'; Confirm-Que 'jogo novo aparece' ([bool](Get-Linha 'jogo-dpi:C:\Jogos\outro.exe'))
 Step-Pagina 'bios'; $script:UltimoDialogo = ''; Invoke-Linha 'bios' '1'; Confirm-Que 'reinício na BIOS pergunta antes' ($script:UltimoDialogo -match 'Reiniciar na BIOS')
-Step-Pagina 'config'; $era = $script:Tela.ponto; Invoke-Linha 'cfg:ponto'; Confirm-Que 'preferência salva' ((Read-Tela).ponto -ne $era)
+Step-Pagina 'config'; $era = $script:Tela.bandeja; Invoke-Linha 'cfg:bandeja'; Confirm-Que 'preferência salva' ((Read-Tela).bandeja -ne $era); Invoke-Linha 'cfg:bandeja'
+$script:UltimoDialogo = ''; Invoke-Linha 'res:inicio'; Confirm-Que 'abrir com o Windows explica, liga e passa a fechar para a bandeja' ($script:UltimoDialogo -match 'Program Files' -and (Test-Ligada 'res:inicio') -and $script:Tela.bandeja)
+$janela.Close(); Invoke-Pausa 100; Confirm-Que 'fechar esconde em vez de sair' (-not $janela.IsVisible -and $script:Sinc.Pausa -and -not $script:PodeFechar)
+Show-Janela; Invoke-Pausa 200; Confirm-Que 'a janela volta' ($janela.IsVisible -and -not $script:Sinc.Pausa)
+Invoke-Linha 'res:inicio'; Confirm-Que 'abrir com o Windows desliga' (-not (Test-Ligada 'res:inicio'))
+Step-Pagina 'drivers'; Invoke-Linha 'nvidia' '1'; Confirm-Que 'driver da NVIDIA aparece com botão' ((Get-Linha 'nv:pagina').Nome -match '621.47')
+Step-Pagina 'modojogo'; Confirm-Que 'avisa para usar um só Modo Jogo' ([bool]@($ui.lstSecoes.ItemsSource | Where-Object { $_.Id -eq 'togs' }).Count)
+$hist = @(Read-Historico 500); Confirm-Que 'histórico tem ajuste, limpeza e partida' (@($hist | Where-Object { $_.Tipo -eq 'ligar' }).Count -gt 3 -and @($hist | Where-Object { $_.Tipo -eq 'limpeza' }).Count -and @($hist | Where-Object { $_.Nome -match 'abriu' }).Count)
+Step-Pagina 'backup'; Confirm-Que 'histórico aparece em Backup' (@(($ui.lstSecoes.ItemsSource | Where-Object { $_.Id -eq 'historico' }).Itens).Count -gt 5); $script:RespostaDialogo = $true; Invoke-Linha 'historico' '1'; Confirm-Que 'limpar o histórico' (-not @(Read-Historico).Count)
 
 # Diálogo de verdade: abre, responde pelo botão e fecha. Um aviso no meio espera a vez.
 $guarda = $Captura; $Captura = ''; $clica = { $ui.dlgSim.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent, $ui.dlgSim))) }
@@ -99,6 +114,6 @@ $resp = Show-Dialogo 'Primeiro' 'Texto' 'Sim' 'Não'; Invoke-Pausa 600; $Captura
 Confirm-Que 'diálogos em fila, um por vez' ($resp -and ($script:Vistos -join ',') -eq 'Primeiro,Segundo' -and $ui.camada.Visibility -eq 'Collapsed')
 
 # Fechar com o jogo aberto devolve tudo antes de sair
-$relPasso.Stop(); $janela.Close(); Wait-Fila; Invoke-Pausa 200
+$relPasso.Stop(); $script:Tela.bandeja = $true; Close-Tudo; Wait-Fila; Invoke-Pausa 200
 Confirm-Que 'fechar devolve o Modo Jogo' ($ligou -gt 2 -and $fechou.Sim -and -not @((Read-Backup).Keys | Where-Object { $_ -like 'mj-*' }).Count)
 Write-Host "Ensaio: $script:nOk passaram$(if ($script:CodigoSaida) { ', houve falhas' } else { ', 0 falharam' })"

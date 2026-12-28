@@ -806,6 +806,47 @@ function Set-ManutDriverIgnorado([string]$Id, [int]$Revisao, [bool]$Ignorar) {
     return 'O driver volta a aparecer nas buscas.'
 }
 
+# ----- Driver direto da NVIDIA: só consulta. Baixar e instalar é com a pessoa, na página oficial. -----
+$script:ManutNvListas = 'https://www.nvidia.com/Download/API/lookupValueSearch.aspx?TypeID=3'
+$script:ManutNvBusca = 'https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php?func=DriverManualLookup&psid={0}&pfid={1}&osID={2}&languageCode=1033&isWHQL=1&dch=1&upCRD=0&numberOfResults=1'
+$script:ManutNvPagina = 'https://www.nvidia.com/Download/index.aspx'
+function Get-ManutTextoWeb([string]$url) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $ProgressPreference = 'SilentlyContinue'
+    $c = (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop).Content
+    if ($c -is [byte[]]) { return [Text.Encoding]::UTF8.GetString($c) }; return [string]$c
+}
+# Estado: novo | emdia | desconhecido | nao-se-aplica
+function Get-ManutNvidia {
+    $pc = Get-PcEmCache; $placa = "$($pc.Gpu)".Trim(); $inst = "$($pc.Driver)".Trim()
+    $sai = { param($estado, $texto, $nova, $pagina) if (-not $pagina) { $pagina = $script:ManutNvPagina }; [pscustomobject]@{ Estado = $estado; Placa = $placa; Instalada = $inst; Nova = $nova; Data = $null; Texto = $texto; Pagina = $pagina } }
+    if ($placa -notmatch '^NVIDIA ') { return & $sai 'nao-se-aplica' 'A placa de vídeo deste PC não é NVIDIA.' }
+    if ($inst -notmatch '^\d{3}\.\d{2}$') { return & $sai 'desconhecido' 'Não consegui ler a versão instalada.' }
+    try {
+        $x = New-Object Xml.XmlDocument; $x.XmlResolver = $null; $x.LoadXml((Get-ManutTextoWeb $script:ManutNvListas).TrimStart([char]0xFEFF).Trim())
+        $a = @($x.SelectNodes('/LookupValueSearch/LookupValues/LookupValue') | Where-Object { $_.SelectSingleNode('Name').InnerText.Trim() -in $placa, $placa.Substring(7) })
+        # Placas antigas têm o mesmo nome no desktop e no notebook, com drivers em listas diferentes: não dá para escolher por ela.
+        if ($a.Count -ne 1) { return & $sai 'desconhecido' $(if ($a.Count) { 'O site da NVIDIA tem mais de uma placa com este nome.' } else { 'Não achei esta placa na lista da NVIDIA.' }) }
+        $ps = $a[0].GetAttribute('ParentID'); $pf = $a[0].SelectSingleNode('Value').InnerText.Trim()
+        if ($ps -notmatch '^\d+$' -or $pf -notmatch '^\d+$') { throw 'lista em formato inesperado' }
+        $r = Get-ManutTextoWeb ($script:ManutNvBusca -f $ps, $pf, $(if ([int]$pc.Build -ge 22000) { 135 } else { 57 })) | ConvertFrom-Json
+        $d = @($r.IDS)[0].downloadInfo; $v = "$($d.Version)"
+        if ("$($r.Success)" -ne '1' -or $v -notmatch '^\d{3}\.\d{2}$') { throw 'resposta em formato inesperado' }
+    }
+    catch { return & $sai 'desconhecido' "Não deu para conferir no site da NVIDIA: $($_.Exception.Message)" }
+    $pag = "$($d.DetailsURL)"; $u = $null
+    if (-not ([uri]::TryCreate($pag, 'Absolute', [ref]$u) -and $u.Scheme -eq 'https' -and $u.Host -match '(^|\.)nvidia\.com$')) { $pag = '' }   # só abre endereço da própria NVIDIA
+    $o = if ([version]$v -gt [version]$inst) { & $sai 'novo' "Há a versão $v. Você usa a $inst." $v $pag } else { & $sai 'emdia' "Você usa a $inst, e a mais nova no site é a $v." $v $pag }
+    $dt = [datetime]::MinValue; if ([datetime]::TryParse("$($d.ReleaseDateTime)", [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$dt)) { $o.Data = $dt }
+    return $o
+}
+# Pelo Explorer, para o navegador abrir como usuário comum e não como administrador.
+function Open-ManutNvidia([string]$Pagina) {
+    $u = $null; if (-not ([uri]::TryCreate($Pagina, 'Absolute', [ref]$u) -and $u.Scheme -eq 'https' -and $u.Host -match '(^|\.)nvidia\.com$')) { $u = [uri]$script:ManutNvPagina }
+    Open-ManutJanela (Join-Path $env:windir 'explorer.exe') "`"$($u.AbsoluteUri)`""
+    return 'Página da NVIDIA aberta no navegador.'
+}
+
 function Get-ManutDispositivosDoDriver([string]$hardwareId, $drivers) {
     $ids = @(Get-ManutCim 'Win32_PnPEntity' | Where-Object { @($_.HardwareID) -contains $hardwareId -or @($_.CompatibleID) -contains $hardwareId } | ForEach-Object { "$($_.DeviceID)" })
     return @($drivers | Where-Object { $ids -contains $_.IdDispositivo })
@@ -1358,6 +1399,9 @@ function Get-ManutPontos {
         [pscustomobject]@{ Numero = [int]$_.SequenceNumber; Nome = "$($_.Description)"; Data = $q }
     } | Sort-Object Numero -Descending)
 }
+
+# Verdadeiro só quando o registro diz que a proteção está desligada. Serve para a tela oferecer ligar.
+function Test-ManutProtecaoDesligada { $v = Read-Reg $script:ManutChaveSr 'RPSessionInterval'; return ($null -eq $v -or $v -eq '0') }
 
 function Enable-ManutProtecao {
     Assert-ManutAdmin

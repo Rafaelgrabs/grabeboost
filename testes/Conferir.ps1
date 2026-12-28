@@ -10,7 +10,7 @@ if (-not $Leitura) {
     foreach ($f in $saida, $leit) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
     [IO.File]::WriteAllText($saida, "INICIO $(Get-Date -Format s) PS $($PSVersionTable.PSVersion) Windows $([Environment]::OSVersion.Version)`r`n", $utf8)
     $mod = Join-Path (Split-Path $PSScriptRoot) 'modulos'
-    $lista = @(@{ N = 'motor'; F = (Join-Path $PSScriptRoot 'Testar.ps1') }, @{ N = 'conjunto'; F = (Join-Path $PSScriptRoot 'Integrar.ps1') })
+    $lista = @(@{ N = 'motor'; F = (Join-Path $PSScriptRoot 'Testar.ps1') }, @{ N = 'conjunto'; F = (Join-Path $PSScriptRoot 'Integrar.ps1') }, @{ N = 'abrir-com-windows'; F = (Join-Path $PSScriptRoot 'Residente.Tests.ps1') }, @{ N = 'outros-pcs'; F = (Join-Path $PSScriptRoot 'Pcs.Tests.ps1') })
     $app = Split-Path $PSScriptRoot; $extras = @{ cs2 = " -Atual `"$app`""; tweaks = " -App `"$app`"" }
     foreach ($m in 'cs2', 'tweaks', 'modojogo', 'gpu', 'manutencao') { $lista += @{ N = $m; F = "$mod\$m\$m.Tests.ps1"; Extra = $extras[$m] } }
     $lista += @{ N = 'leitura'; F = $PSCommandPath; Extra = ' -Leitura' }
@@ -61,6 +61,11 @@ foreach ($a in $script:Catalogo) {
     }
     catch { Add-Log "ERRO | $($a.Id) | $($r.ElapsedMilliseconds) ms | $($_.Exception.Message)" }
 }
+Invoke-Leitura 'outro otimizador' { $s = Get-SinalTogs; "Instalado=$($s.Instalado) Mexeu=$($s.Mexeu) Plano=$($s.Plano)" }
+Invoke-Leitura 'atestação do TPM' { "Resultado=$(Get-Cs2TpmAtestacao) Informacao=$(Get-Cs2TpmInformacao)"; $e = Get-Cs2TpmEvento; "Evento: $($e.Data) $($e.Texto)"; Get-Cs2TpmFerramenta }
+Invoke-Leitura 'driver no site da NVIDIA' { Get-ManutNvidia | Format-List }
+Invoke-Leitura 'proteção do sistema' { "Desligada=$(Test-ManutProtecaoDesligada)" }
+Invoke-Leitura 'abrir com o Windows' { $e = Get-ResEstado; "Ligado=$($e.Ligado) OutraConta=$($e.OutraConta)"; "Quem mais grava na pasta de programas: $(@(Get-ResIntrusos ([Environment]::GetFolderPath('ProgramFiles'))) -join ', ')" }
 Invoke-Leitura 'nvidia' { Get-GpuNvidiaEmCache | Out-String }
 Invoke-Leitura 'bios' { Get-GpuBiosEstado (Get-PcEmCache) | Format-Table -AutoSize }
 Invoke-Leitura 'msi' { Get-GpuMsi | Format-Table -AutoSize }

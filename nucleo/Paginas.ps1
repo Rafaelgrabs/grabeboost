@@ -7,7 +7,7 @@ $script:Paginas = @(
     @{ Id = 'jogos'; Grupo = 'Jogar'; Nome = 'Jogos'; Icone = 'M7,8 H17 A5,5 0 0 1 22,14 L21,18 L17,15 H7 L3,18 L2,14 A5,5 0 0 1 7,8 Z M7,10.500 V13.500 M5.500,12 H8.500 M16,12 H16.010'
        Texto = 'Ajustes que valem só para um executável. O resto do Windows continua igual.' }
     @{ Id = 'modojogo'; Grupo = 'Jogar'; Nome = 'Modo Jogo'; Icone = 'M13,2 L4,14 H11 L10,22 L19,10 H12 Z'
-       Texto = 'Liga quando o jogo abre e devolve tudo quando ele fecha. O Grabe Boost precisa ficar aberto, mesmo minimizado.' }
+       Texto = 'Liga quando o jogo abre e devolve tudo quando ele fecha. O Grabe Boost precisa ficar aberto, minimizado ou na bandeja.' }
     @{ Id = 'tweaks'; Grupo = 'Otimizar'; Nome = 'Tweaks'; Apelidos = @('windows'); Icone = 'M4,7 H13 M18,7 H20 M4,17 H7 M12,17 H20 M15.500,4.500 V9.500 M9.500,14.500 V19.500'
        Texto = 'Os ajustes do Windows, separados por assunto. Desligar uma chave devolve o valor exato que estava antes.' }
     @{ Id = 'gpu'; Grupo = 'Otimizar'; Nome = 'Placa de vídeo'; Icone = 'M2,6 V20 M2,8 H22 V17 H2 M14,12.500 A2.500,2.500 0 1 0 9,12.500 A2.500,2.500 0 1 0 14,12.500 Z M6,17 V20 H14 V17'

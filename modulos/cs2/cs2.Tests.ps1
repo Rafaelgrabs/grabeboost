@@ -35,6 +35,9 @@ $env:ProgramData = [IO.Path]::Combine($Raiz, 'Dados')
 function Test-Cs2Aberto { $script:TCs2 }
 function Test-Cs2SteamAberta { $script:TSteam }
 function Get-Cs2Cim([string]$Classe, [string]$Espaco) { if ($script:TCim[$Classe] -is [string]) { throw $script:TCim[$Classe] }; return @($script:TCim[$Classe]) }
+function Get-Cs2TpmEvento { return $script:TEvento }
+function Get-Cs2TpmFerramenta { return $script:TFerramenta }
+function Get-Cs2TpmInformacao { return $script:TInfo }
 function Get-Cs2TcpModelos { return $script:TTcp }
 function Test-Cs2GameBarInstalada { return $script:TGameBar }
 function Get-Cs2MonitorHz { [pscustomobject]@{ Atual = $script:THz; Maximo = 144; Largura = 1920; Altura = 1080 } }
@@ -117,11 +120,12 @@ function Reiniciar {
     $script:Motor.VideoCs2 = $Video; $script:Cs2ContaEscolhida = ''
     foreach ($a in $script:Catalogo) { foreach ($o in Expand-Ops $a) { if ($o.T -in 'Nic', 'Energia', 'Modo', 'Plano') { $script:Motor.Falso[(Get-ChaveOp $o)] = 'original' } } }
     Write-Reg 'HKCU:\Software\Valve\Steam' 'SteamPath' 'String' $Steam
+    $script:TEvento = $null; $script:TFerramenta = "-TPM Present: True`n-Ready For Attestation: True`n-Is Capable For Attestation: True"; $script:TInfo = [long]0
     $script:TCs2 = $false; $script:TSteam = $false; $script:THz = 143; $script:TGameBar = $true
     $script:TTcp = @([pscustomobject]@{ Nome = 'Internet'; Provedor = 'CUBIC' }, [pscustomobject]@{ Nome = 'Compat'; Provedor = 'NewReno' })
     $script:TCim = @{
         Win32_Processor   = @([pscustomobject]@{ Name = 'AMD Ryzen 5 5600' })
-        Win32_Tpm         = @([pscustomobject]@{ IsEnabled_InitialValue = $true; SpecVersion = '2.0, 0, 1.59' })
+        Win32_Tpm         = @([pscustomobject]@{ IsEnabled_InitialValue = $true; SpecVersion = '2.0, 0, 1.59'; ManufacturerVersion = '6.32.0.6' })
         Win32_DeviceGuard = @([pscustomobject]@{ VirtualizationBasedSecurityStatus = 2; AvailableSecurityProperties = @(1, 2, 3); SecurityServicesRunning = @(2) })
     }
     Write-Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State' 'UEFISecureBootEnabled' 'DWord' '1'
@@ -244,6 +248,19 @@ try {
     Teste 'checklist não muda nada' { $r = Get-Foto; $v = (Texto $Video) + (Texto $Local); [void]@(Get-Cs2Checklist); Igual (Get-Foto) $r; Igual ((Texto $Video) + (Texto $Local)) $v }
     Teste 'leitura que falha vira desconhecido, nunca ok' { $script:TCim['Win32_Tpm'] = 'Acesso negado'; Igual (Item 'tpm') 'desconhecido' }
     Teste 'TPM 1.2 e sem TPM falham' { $script:TCim['Win32_Tpm'] = @([pscustomobject]@{ IsEnabled_InitialValue = $true; SpecVersion = '1.2, 2, 3' }); Igual (Item 'tpm') 'falha'; $script:TCim['Win32_Tpm'] = @(); Igual (Item 'tpm') 'falha' }
+    Teste 'atestação: só um sim claro vira ok' {
+        Igual (Item 'tpm-atestacao') 'ok'
+        $script:TFerramenta = '-Pronto para atestado: Verdadeiro'; Igual (Item 'tpm-atestacao') 'desconhecido'
+        $script:TFerramenta = $null; $script:TInfo = $null; Igual (Item 'tpm-atestacao') 'desconhecido'
+        $script:TEvento = [pscustomobject]@{ Data = (Get-Date); Texto = 'Boot attestation readiness: Attestable.' }; Igual (Item 'tpm-atestacao') 'ok'
+        $script:TEvento.Texto = 'Not attestable'; Igual (Item 'tpm-atestacao') 'falha'; $script:TEvento.Texto = 'Possibly attestable'; Igual (Item 'tpm-atestacao') 'atencao'
+        $script:TEvento.Texto = 'Attestable'; $script:Motor.Pc | Add-Member Boot (Get-Date) -Force; $script:TEvento.Data = (Get-Date).AddDays(-3); Igual (Item 'tpm-atestacao') 'desconhecido'
+    }
+    Teste 'atestação: um não vence o sim, e o firmware aparece' {
+        $script:TInfo = [long]0x01000000; Igual (Item 'tpm-atestacao') 'falha'; $script:TInfo = [long]0x00040000; Igual (Item 'tpm-atestacao') 'atencao'; $script:TInfo = [long]0
+        $script:TFerramenta = "-Ready For Attestation: False"; $script:TCim['Win32_Tpm'][0].ManufacturerVersion = '3.58.0.5'
+        $i = @(Get-Cs2Checklist | Where-Object { $_.Id -eq 'tpm-atestacao' })[0]; Igual $i.Estado 'falha'; Verdade ($i.Detalhe -match '3\.58\.0\.5' -and $i.Detalhe -match 'BIOS mais nova')
+    }
     Teste 'problemas aparecem' {
         Write-Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State' 'UEFISecureBootEnabled' 'DWord' '0'; Igual (Item 'secure-boot') 'falha'
         $script:THz = 60; Igual (Item 'monitor') 'falha'; Write-Reg 'HKCU:\Control Panel\Mouse' 'MouseSpeed' 'String' '1'; Igual (Item 'mouse') 'atencao'

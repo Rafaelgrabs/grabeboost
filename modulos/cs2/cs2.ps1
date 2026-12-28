@@ -44,6 +44,57 @@ function Get-Cs2Cim {
     return @(Get-CimInstance -Namespace $Espaco -ClassName $Classe -ErrorAction Stop)
 }
 
+# Três leituras da Microsoft sobre a atestação do TPM. Cada uma devolve $null quando não há resposta.
+function Get-Cs2TpmEvento {
+    # Windows 11 24H2 em diante: a cada inicialização o Windows registra se a atestação deve funcionar.
+    $cs2E = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-TPM-WMI'; Id = 1041 } -MaxEvents 1 -ErrorAction SilentlyContinue)
+    if ($cs2E.Count -eq 0) { return $null }
+    return [pscustomobject]@{ Data = $cs2E[0].TimeCreated; Texto = [string]$cs2E[0].Message }
+}
+
+function Get-Cs2TpmFerramenta {
+    $cs2Exe = Join-Path ([Environment]::SystemDirectory) 'tpmtool.exe'
+    if (-not (Test-Path -LiteralPath $cs2Exe)) { return $null }
+    return ((& $cs2Exe getdeviceinformation 2>$null) -join "`n")
+}
+
+function Get-Cs2TpmInformacao {
+    # Bits de Win32_Tpm::IsReadyInformation, com o que falta para o TPM ficar pronto.
+    $cs2T = @(Get-Cs2Cim 'Win32_Tpm' 'root/cimv2/Security/MicrosoftTpm')
+    if ($cs2T.Count -eq 0) { return $null }
+    $cs2R = Invoke-CimMethod -InputObject $cs2T[0] -MethodName 'IsReadyInformation' -ErrorAction Stop
+    if ($null -eq $cs2R.Information) { return $null }
+    return [long]$cs2R.Information
+}
+
+function Get-Cs2TpmAtestacao {
+    # Devolve ok, atencao, falha ou desconhecido. Um "não" de qualquer leitura vence. Só um "sim" claro vira ok.
+    $cs2Sim = $false; $cs2Talvez = $false; $cs2Nao = $false
+    try {
+        $cs2E = Get-Cs2TpmEvento; $cs2Boot = $script:Motor.Pc.Boot
+        # Evento de uma inicialização antiga não vale para agora.
+        if ($cs2E -and -not ($cs2Boot -and $cs2E.Data -lt ([datetime]$cs2Boot).AddMinutes(-10))) {
+            if ($cs2E.Texto -match '(?i)\bnot attestable\b') { $cs2Nao = $true }
+            elseif ($cs2E.Texto -match '(?i)\bpossibly attestable\b') { $cs2Talvez = $true }
+            elseif ($cs2E.Texto -match '(?i)\battestable\b') { $cs2Sim = $true }
+        }
+    } catch { Write-Verbose "$_" }
+    try {
+        $cs2F = [string](Get-Cs2TpmFerramenta)
+        if ($cs2F -match '(?im)^\W*(Ready For|Is Capable For) Attestation\s*:\s*False\b') { $cs2Nao = $true }
+        elseif ($cs2F -match '(?im)^\W*Ready For Attestation\s*:\s*True\b') { $cs2Sim = $true }
+    } catch { Write-Verbose "$_" }
+    try {
+        $cs2B = Get-Cs2TpmInformacao
+        if ($null -ne $cs2B -and ($cs2B -band 0x01000000)) { $cs2Nao = $true }   # falha conhecida que afeta a atestação
+        elseif ($null -ne $cs2B -and ($cs2B -band 0x000C0000)) { $cs2Talvez = $true }   # sem certificado EK ou sem registro de inicialização
+    } catch { Write-Verbose "$_" }
+    if ($cs2Nao) { return 'falha' }
+    if ($cs2Talvez) { return 'atencao' }
+    if ($cs2Sim) { return 'ok' }
+    return 'desconhecido'
+}
+
 function Get-Cs2TcpModelos {
     return @(Get-NetTCPSetting -ErrorAction Stop |
             Where-Object { $_.SettingName -ne 'Automatic' } |
@@ -582,6 +633,23 @@ $script:Cs2ChecklistItens = @(
             if (-not $cs2Tpm[0].IsEnabled_InitialValue) { return @('falha', 'O TPM existe, mas está desligado. Ligue na BIOS.') }
             if ([string]$cs2Tpm[0].SpecVersion -notmatch '^2\.0') { return @('falha', "O TPM é da versão $($cs2Tpm[0].SpecVersion). O FACEIT exige a 2.0.") }
             return @('ok', 'TPM 2.0 ligado.')
+        }
+    }
+    @{ Id = 'tpm-atestacao'; Nome = 'Atestação do TPM'; Ler = {
+            $cs2Tpm = @(Get-Cs2Cim 'Win32_Tpm' 'root/cimv2/Security/MicrosoftTpm')
+            if ($cs2Tpm.Count -eq 0) { return @('falha', 'Sem TPM ativo, não há atestação. O FACEIT exige.') }
+            $cs2V = [string]$cs2Tpm[0].ManufacturerVersion
+            $cs2Fw = ''
+            if ($cs2V -and $cs2V -ne 'Not Supported') { $cs2Fw = " Firmware do TPM: $cs2V." }
+            # O suporte do FACEIT cita os TPM da AMD com versão 3.*.0.* como caso resolvido por BIOS nova.
+            $cs2Dica = 'Atualize a BIOS pelo site do fabricante da placa-mãe.'
+            if ($cs2V -match '^3\.\d+\.0\.') { $cs2Dica = 'O FACEIT diz que esta versão de firmware da AMD costuma se resolver com uma BIOS mais nova.' }
+            switch (Get-Cs2TpmAtestacao) {
+                'ok' { return @('ok', "O Windows diz que o TPM está pronto para atestação.$cs2Fw") }
+                'falha' { return @('falha', "O TPM não está pronto para atestação, e o FACEIT pode recusar a entrada. $cs2Dica$cs2Fw") }
+                'atencao' { return @('atencao', "O Windows achou um problema que pode atrapalhar a atestação. Reinicie o PC. Se continuar: $cs2Dica$cs2Fw") }
+            }
+            return @('desconhecido', "O Windows não deu uma resposta clara. Veja em Segurança do Windows > Segurança do dispositivo > Detalhes do processador de segurança, na linha Atestado.$cs2Fw")
         }
     }
     @{ Id = 'secure-boot'; Nome = 'Secure Boot'; Ler = {

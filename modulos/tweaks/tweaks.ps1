@@ -559,7 +559,7 @@ function Get-TwAjustes {
 
     # ----- Processador, energia, memória e sistema -----
     $script:TwGrupo = 'Processador, energia e sistema'
-    New-Tw 'ultimate-performance-plan' 'EC4A' 'Plano Desempenho Máximo' 'Cria e ativa o plano que quase não deixa o processador descansar. No Ryzen 5000 os testes que achei mostram pouca ou nenhuma diferença em jogos, com mais consumo.' @(
+    New-Tw 'ultimate-performance-plan' 'EC4A' 'Plano Desempenho Máximo' 'Cria e ativa o plano que quase não deixa o processador descansar. Os testes que achei mostram pouca ou nenhuma diferença em jogos, com mais consumo.' @(
         New-TwFunc 'plano' 'desempenho-maximo' 'criado' $script:TwLerPlano $script:TwGravarPlano
         @{ T = 'Plano'; P = 'esquema'; N = 'ativo'; V = $script:TwPlanoMaximo }) @{ Selo = 'testar'; Risco = 'atencao'
         Avisos = { param($pc)

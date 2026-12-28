@@ -115,6 +115,7 @@ function Initialize-Motor {
         # Se o administrador que elevou for outra conta, HKCU apontaria para o usuário errado.
         HKCU = "Registry::HKEY_USERS\$Sid"; HKLM = 'Registry::HKEY_LOCAL_MACHINE'
         Teste = [bool]$RaizTeste; Falso = @{}; VideoCs2 = $null; Pc = $null
+        ExigePonto = -not $RaizTeste; PontoAte = [datetime]::MinValue
         Admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     }
     if ($RaizTeste) { $script:Motor.HKCU = "$RaizTeste\HKCU"; $script:Motor.HKLM = "$RaizTeste\HKLM" }
@@ -324,6 +325,20 @@ function Save-Backup($h) {
     if (Test-Path $script:Motor.Backup) { [IO.File]::Replace($tmp, $script:Motor.Backup, [NullString]::Value) } else { [IO.File]::Move($tmp, $script:Motor.Backup) }
 }
 
+# ---------- Outro otimizador ----------
+# Só leitura: nada do TogsBoost é mudado ou apagado. Serve para explicar por que um ajuste já estava ligado.
+$script:PlanoTogs = '99999999-9999-9999-9999-999999999999'
+function Test-PastaTogs { return Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'togsboost') }
+function Get-SinalTogs {
+    try {
+        $instalado = [bool](Test-PastaTogs); $rastro = $false
+        foreach ($c in 'HKLM:\SOFTWARE\TogsBoost', 'HKCU:\SOFTWARE\TogsBoost') { if (Test-ChaveBruto $c) { $rastro = $true } }
+        return @{ Instalado = $instalado; Mexeu = ($instalado -or $rastro); Plano = ((Read-PlanoAtivo) -eq $script:PlanoTogs) }
+    }
+    catch { return @{ Instalado = $false; Mexeu = $false; Plano = $false } }
+}
+function Read-PlanoAtivo { if ($script:Motor.Teste) { return $script:Motor.Falso['Plano|esquema|ativo'] }; return [MB.Nativo]::LerPlano() }
+
 function Get-PcEmCache { if (-not $script:Motor.Pc) { $script:Motor.Pc = Get-DadosPc }; return $script:Motor.Pc }
 function Test-Requisitos($ajuste) { if (-not $ajuste.Requisitos) { return $true }; return [bool](& $ajuste.Requisitos (Get-PcEmCache)) }
 function Get-Avisos($ajuste) { if ($ajuste.Avisos) { return @(& $ajuste.Avisos (Get-PcEmCache) | Where-Object { $_ }) }; return @() }
@@ -344,6 +359,62 @@ function Assert-PodeMexer($ajuste) {
     if (-not $script:Motor.Admin -and -not $script:Motor.Teste) { throw 'Abra o Grabe Boost como administrador para mudar isto.' }
     if ($ajuste.FechaCs2 -and -not $script:Motor.Teste -and (Test-Cs2Aberto)) { throw 'Feche o CS2 antes de mudar isto.' }
 }
+
+# Nenhuma mudança sem um ponto de restauração recente. Quem confere ou cria o ponto é Confirm-PontoSessao.
+# O Modo Jogo não passa por aqui: ele liga e devolve sozinho a cada partida, e o ponto é pedido quando a chave geral é ligada.
+function Assert-Ponto([string]$id) {
+    if ($script:Motor.ExigePonto -and $id -notlike 'mj-*' -and (Get-Date) -gt $script:Motor.PontoAte) { throw 'Nada foi mudado: falta um ponto de restauração do Windows.' }
+}
+# Procura um ponto das últimas 24 horas. Sem ele, cria um. Vale para tudo que for feito até o ponto completar 24 horas.
+function Confirm-PontoSessao {
+    if (-not (Get-Command New-ManutPontoRestauracao -CommandType Function -ErrorAction SilentlyContinue)) { throw 'O módulo de manutenção não carregou, então não consigo criar o ponto de restauração.' }
+    $acha = { @(Get-ManutPontos | Where-Object { $_.Data -is [datetime] -and $_.Data -gt (Get-Date).AddHours(-24) -and $_.Data -lt (Get-Date).AddHours(1) }) | Sort-Object Data -Descending | Select-Object -First 1 }
+    $criado = $false; $p = $null
+    try { $p = & $acha } catch { }
+    if (-not $p) {
+        try { [void](New-ManutPontoRestauracao 'Antes do Grabe Boost') } catch { return @{ Ok = $false; Desligada = [bool](Test-ManutProtecaoDesligada); Motivo = $_.Exception.Message } }
+        $criado = $true; $p = & $acha
+        if (-not $p) { return @{ Ok = $false; Desligada = [bool](Test-ManutProtecaoDesligada); Motivo = 'O Windows disse que criou o ponto, mas ele não aparece na lista.' } }
+    }
+    $script:Motor.PontoAte = $p.Data.AddHours(24)
+    return @{ Ok = $true; Criado = $criado; Nome = $p.Nome; Data = $p.Data; Ate = $script:Motor.PontoAte }
+}
+
+# ---------- Histórico ----------
+# Uma linha por acontecimento, só neste PC, por 30 dias. Falha aqui nunca impede um ajuste nem um desfazer.
+function Get-ArquivoHistorico { return Join-Path $script:Motor.Dados 'historico.jsonl' }
+function Add-Historico([string]$tipo, [string]$nome, [bool]$ok = $true, [string]$detalhe) {
+    try {
+        if ($detalhe.Length -gt 400) { $detalhe = $detalhe.Substring(0, 400) + '...' }
+        $linha = (ConvertTo-Json ([ordered]@{ data = (Get-Date).ToString('s'); tipo = $tipo; nome = $nome; ok = $ok; detalhe = $detalhe }) -Compress) + "`n"
+        [void][IO.Directory]::CreateDirectory($script:Motor.Dados); $f = $null
+        for ($i = 0; -not $f; $i++) { try { $f = [IO.File]::Open((Get-ArquivoHistorico), 'OpenOrCreate', 'ReadWrite', 'None') } catch { if ($i -ge 4) { throw }; Start-Sleep -Milliseconds 40 } }   # a tela e o trabalhador escrevem no mesmo arquivo
+        try {
+            $utf8 = New-Object Text.UTF8Encoding $false; $lim = (Get-Date).AddDays(-30).ToString('s')
+            $l = New-Object IO.StreamReader $f, $utf8; $primeira = [string]$l.ReadLine()
+            if (($primeira -and [string]::CompareOrdinal((Get-DataHistorico $primeira), $lim) -lt 0) -or $f.Length -gt 1MB) {
+                [void]$f.Seek(0, 'Begin'); $l.DiscardBufferedData()
+                $fica = @($l.ReadToEnd().Split([char]10) | Where-Object { $_ -and [string]::CompareOrdinal((Get-DataHistorico $_), $lim) -ge 0 } | Select-Object -Last 2000)
+                $f.SetLength(0); if ($fica.Count) { $b = $utf8.GetBytes(($fica -join "`n") + "`n"); $f.Write($b, 0, $b.Length) }
+            }
+            [void]$f.Seek(0, 'End'); $b = $utf8.GetBytes($linha); $f.Write($b, 0, $b.Length)
+        }
+        finally { $f.Close() }
+    }
+    catch { Write-Verbose "Histórico: $($_.Exception.Message)" }
+}
+function Get-DataHistorico([string]$linha) { if ($linha -match '^\{"data":"([^"]{19})"') { return $Matches[1] }; return '' }
+# Os mais novos primeiro. Linha estragada é pulada.
+function Read-Historico([int]$Quantos = 60) {
+    try {
+        $a = Get-ArquivoHistorico; if (-not (Test-Path -LiteralPath $a)) { return @() }
+        $lim = (Get-Date).AddDays(-30).ToString('s')
+        $l = @([IO.File]::ReadAllLines($a) | Where-Object { [string]::CompareOrdinal((Get-DataHistorico $_), $lim) -ge 0 } | Select-Object -Last $Quantos); [array]::Reverse($l)
+        return @(foreach ($x in $l) { try { $j = ConvertFrom-Json $x; [pscustomobject]@{ Data = [datetime]$j.data; Tipo = [string]$j.tipo; Nome = [string]$j.nome; Ok = [bool]$j.ok; Detalhe = [string]$j.detalhe } } catch { } })
+    }
+    catch { return @() }
+}
+function Clear-Historico { $a = Get-ArquivoHistorico; if (Test-Path -LiteralPath $a) { [IO.File]::Delete($a) } }
 
 function Complete-Mudanca($ajuste, $ops) {
     if ($script:Motor.Teste) { return }
@@ -376,7 +447,17 @@ function New-RegistroBackup($b, [string]$id, $o) {
     return [pscustomobject]@{ chave = $chave; existia = ($null -ne $v); valor = $v; tipo = $tipo; chaves = $criadas }
 }
 
+# Ligar e desfazer passam por aqui para entrar no histórico. O Modo Jogo é resumido por Invoke-PassoIntegracao, para não encher a lista.
 function Enable-Ajuste($ajuste) {
+    try { Assert-Ponto $ajuste.Id; Set-AjusteLigado $ajuste } catch { if ($ajuste.Id -notlike 'mj-*') { Add-Historico 'ligar' $ajuste.Nome $false $_.Exception.Message }; throw }
+    if ($ajuste.Id -notlike 'mj-*') { Add-Historico 'ligar' $ajuste.Nome }
+}
+function Disable-Ajuste($ajuste) {
+    try { Set-AjusteDesfeito $ajuste } catch { if ($ajuste.Id -notlike 'mj-*') { Add-Historico 'desfazer' $ajuste.Nome $false $_.Exception.Message }; throw }
+    if ($ajuste.Id -notlike 'mj-*') { Add-Historico 'desfazer' $ajuste.Nome }
+}
+
+function Set-AjusteLigado($ajuste) {
     Assert-PodeMexer $ajuste
     if (-not (Test-Requisitos $ajuste)) { throw 'Este ajuste não se aplica a este PC.' }
     $ops = @(Expand-Ops $ajuste)
@@ -403,12 +484,12 @@ function Enable-Ajuste($ajuste) {
         $motivo = $_.Exception.Message
         # Já estava aplicado antes desta chamada: desfazer apagaria algo que o usuário tinha escolhido.
         if ($antes.Count) { throw "$motivo Use Restaurar para voltar ao valor anterior." }
-        try { Disable-Ajuste $ajuste } catch { throw "$motivo Também não consegui voltar tudo: $($_.Exception.Message)" }
+        try { Set-AjusteDesfeito $ajuste } catch { throw "$motivo Também não consegui voltar tudo: $($_.Exception.Message)" }
         throw "$motivo Voltei tudo ao que era."
     }
 }
 
-function Disable-Ajuste($ajuste) {
+function Set-AjusteDesfeito($ajuste) {
     Assert-PodeMexer $ajuste
     $b = Read-Backup
     if (-not $b.Contains($ajuste.Id)) { throw 'Não há backup deste ajuste: ele não foi feito pelo Grabe Boost.' }
@@ -497,7 +578,7 @@ function Set-Inicializacao($item, [bool]$ativo) {
     $a = $item.Ajuste; Assert-PodeMexer $a
     if (-not $ativo) { Enable-Ajuste $a; return }
     if ((Read-Backup).Contains($a.Id)) { Disable-Ajuste $a }
-    else { $on = New-Object byte[] 12; $on[0] = 2; Write-Op $a.Ops[0] ([Convert]::ToBase64String($on)) }
+    else { Assert-Ponto $a.Id; $on = New-Object byte[] 12; $on[0] = 2; Write-Op $a.Ops[0] ([Convert]::ToBase64String($on)) }
 }
 
 # Do id guardado no backup para o ajuste, inclusive de programas que já saíram da inicialização.
@@ -593,10 +674,11 @@ function Get-DadosPc {
     $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard
     $tpm = $null; if ($script:Motor.Admin) { $tpm = Get-CimInstance -Namespace root\cimv2\Security\MicrosoftTpm -ClassName Win32_Tpm }
     $bar = $null; $drv = $null
-    if (Get-Command nvidia-smi) {
-        $t = (nvidia-smi -q -d MEMORY) -join "`n"
+    $smi = Join-Path ([Environment]::SystemDirectory) 'nvidia-smi.exe'   # caminho completo: o app é administrador e não pode rodar um homônimo de outra pasta
+    if (Test-Path -LiteralPath $smi) {
+        $t = (& $smi -q -d MEMORY) -join "`n"
         if ($t -match 'BAR1 Memory Usage\s+Total\s*:\s*(\d+)\s*MiB') { $bar = [int]$Matches[1] }
-        $drv = (nvidia-smi --query-gpu=driver_version --format=csv,noheader | Select-Object -First 1)
+        $drv = (& $smi --query-gpu=driver_version --format=csv,noheader | Select-Object -First 1)
     }
     $c = Get-PSDrive C
     $procs = Get-Process | Where-Object { $_.Name -notin 'cs2', 'Memory Compression', 'svchost', 'System', 'dwm', 'explorer', 'powershell' } |
@@ -607,7 +689,7 @@ function Get-DadosPc {
         Gpu = $gpu.Name; Driver = $drv; Hz = [int]$gpu.CurrentRefreshRate; HzMax = [int]$gpu.MaxRefreshRate; Tela = "$($gpu.CurrentHorizontalResolution) x $($gpu.CurrentVerticalResolution)"
         RamGB = [math]::Round(($ram | Measure-Object Capacity -Sum).Sum / 1GB); RamPentes = $ram.Count
         RamVel = [int]($ram | Measure-Object ConfiguredClockSpeed -Minimum).Minimum; RamNominal = [int]($ram | Measure-Object Speed -Maximum).Maximum
-        Placa = $mb.Product; Bios = $bios.SMBIOSBIOSVersion; BiosData = $bios.ReleaseDate
+        Placa = $mb.Product; PlacaMarca = $mb.Manufacturer; Bios = $bios.SMBIOSBIOSVersion; BiosData = $bios.ReleaseDate
         So = $so.Caption -replace 'Microsoft ', ''; Build = $so.BuildNumber; Boot = $so.LastBootUpTime
         Hvci = (@($dg.SecurityServicesRunning) -contains 2); SecureBoot = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State').UEFISecureBootEnabled -eq 1
         Tpm = $(if ($tpm) { [bool]$tpm.IsEnabled_InitialValue } else { $null }); Bar1 = $bar

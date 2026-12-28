@@ -20,7 +20,7 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 </div>
 
 > [!WARNING]
-> O projeto está em teste. A gravação real dos ajustes ainda não foi confirmada num Windows de verdade. Crie um ponto de restauração antes de usar e comece por um ajuste só. Os detalhes estão em [Estado do projeto](#estado-do-projeto).
+> O projeto está em teste. A gravação real dos ajustes ainda não foi confirmada num Windows de verdade. Comece por um ajuste só e confira se ele volta. Os detalhes estão em [Estado do projeto](#estado-do-projeto).
 
 ## Por que ele existe
 
@@ -28,6 +28,7 @@ Muito otimizador promete FPS e não diz o que mudou. O Grabe Boost segue outras 
 
 - **Diz o que esperar.** Cada ajuste tem um selo: *Funciona*, *Ganho pequeno*, *Teste A/B* ou *Preferência*.
 - **Guarda antes de mudar.** O valor original de cada ajuste vai para um backup, e desligar a chave devolve esse valor.
+- **Exige um ponto de restauração.** Antes de ligar um ajuste, o app procura um ponto do Windows das últimas 24 horas. Se não achar, cria um. Se não conseguir, não muda nada.
 - **Confere depois de mudar.** A chave só aparece ligada quando o app relê o Windows e confirma.
 - **Não empurra risco.** Os ajustes arriscados pedem confirmação e nunca entram nos recomendados.
 - **Conta o que não funciona.** Uma página lista os mitos de otimização e explica por que não ajudam.
@@ -47,22 +48,28 @@ São mais de 120 ajustes, organizados em 15 páginas.
 | **Hardware** | Energia, discos, interrupções (MSI) e periféricos |
 | **BIOS** | Leitura do estado atual e guia de 38 opções. O app não grava nada na BIOS |
 | **Limpeza** | Arquivos temporários e registro, sempre com a lista na tela antes de apagar |
-| **Drivers** | Versões instaladas, busca no Windows Update e volta ao driver anterior |
+| **Drivers** | Versões instaladas, consulta da versão mais nova no site da NVIDIA, busca no Windows Update e volta ao driver anterior |
 | **Apps** | O que abre com o Windows, instalar pelo winget e remover programas com as sobras |
 | **Utilitários** | Troca e medição de DNS, reparos de rede, áudio, Bluetooth, SFC e DISM |
 | **Análise de saúde** | Discos, memória, monitor, segurança e erros recentes, com o que pede atenção primeiro |
-| **Backup** | Desfazer um ajuste ou todos, pontos de restauração e backups do registro |
-| **Configurações** | Preferências do app e a lista do que ficou de fora de propósito |
+| **Backup** | Desfazer um ajuste ou todos, histórico dos últimos 30 dias, pontos de restauração e backups do registro |
+| **Configurações** | Abrir com o Windows, bandeja, outras preferências e a lista do que ficou de fora de propósito |
 
 ### CS2
 
-O checklist confere TPM, Secure Boot, VBS e IOMMU, que o FACEIT cobra. Ele só lê. Os presets de vídeo mostram o antes e o depois de cada opção e não mexem em resolução, proporção nem taxa de atualização.
+O checklist confere TPM, atestação do TPM, Secure Boot, VBS e IOMMU, que o FACEIT cobra. Ele só lê, e o que o Windows não responde com clareza aparece como desconhecido. Os presets de vídeo mostram o antes e o depois de cada opção e não mexem em resolução, proporção nem taxa de atualização.
 
 <img src="docs/telas/cs2.png" width="900" alt="Página CS2, com o checklist do FACEIT e o botão CS2 Seguro">
 
+### Conforme o seu PC
+
+As dicas mudam com o que o app encontra: Intel ou AMD, notebook, Ryzen X3D, pouca memória, Windows 10 ou placa que não é NVIDIA. Se outro otimizador conhecido já tiver mexido no Windows, ele avisa que não tem o valor original daqueles ajustes.
+
 ### Modo Jogo
 
-Começa desligado. Você escolhe os ajustes, e eles só valem com um jogo aberto. Se o app fechar no meio da partida por uma queda, ele desfaz o que ficou ligado na próxima vez que abrir. O Grabe Boost precisa ficar aberto, mesmo minimizado.
+Começa desligado. Você escolhe os ajustes, e eles só valem com um jogo aberto. Se o app fechar no meio da partida por uma queda, ele desfaz o que ficou ligado na próxima vez que abrir. O Grabe Boost precisa ficar aberto, minimizado ou na bandeja.
+
+Para não precisar lembrar, ligue **Abrir com o Windows** em Configurações. O app passa a abrir escondido na bandeja, ao lado do relógio, sem pedir permissão a cada vez. Essa opção começa desligada. Ela cria uma tarefa agendada com permissão de administrador e uma cópia do app em `C:\Program Files\GrabeBoost`, onde só administradores podem mexer.
 
 <img src="docs/telas/modojogo.png" width="900" alt="Página Modo Jogo, com a chave geral e os ajustes que valem durante o jogo">
 
@@ -96,28 +103,31 @@ Para ter um ícone na área de trabalho, abra `Criar atalho.cmd`.
 
 ### Primeiro uso
 
-1. Na página **Backup**, crie um ponto de restauração.
-2. Feche o CS2. Ele regrava as próprias opções ao sair.
-3. Em **Tweaks**, ligue só "Desligar gravação do Game Bar", desligue e veja se a chave volta.
+1. Feche o CS2. Ele regrava as próprias opções ao sair.
+2. Em **Tweaks**, ligue só "Desligar gravação do Game Bar". Na primeira mudança, o app pode levar até um minuto criando o ponto de restauração. Se a Proteção do Sistema estiver desligada, ele pergunta se pode ligar.
+3. Desligue a mesma chave e veja se ela volta.
 4. Deu certo? No **Início**, use **Otimizar agora** para aplicar os recomendados. A internet pode cair por alguns segundos.
 5. Reinicie o PC. Alguns ajustes só valem depois disso.
 
 ### Desfazer e remover
 
 - **Um ajuste:** desligue a chave ou use a página **Backup**.
-- **Tudo:** use **Desfazer tudo** em **Backup**, ou abra `Desfazer tudo.cmd` com o app fechado.
-- **Remover o app:** desfaça tudo primeiro, reinicie e só então apague a pasta do app e `C:\ProgramData\GrabeBoost`. O backup fica nessa segunda pasta: sem ela, não há como desfazer pelo app.
+- **Tudo:** use **Desfazer tudo** em **Backup**, ou abra `Desfazer tudo.cmd` com o app fechado. Se ele estiver na bandeja, clique no ícone com o botão direito e escolha **Sair**. Desfazer não depende de ponto de restauração.
+- **Remover o app:** desligue **Abrir com o Windows**, desfaça tudo, reinicie e só então apague a pasta do app e `C:\ProgramData\GrabeBoost`. O backup fica nessa segunda pasta: sem ela, não há como desfazer pelo app.
 
 ## Segurança
 
 | O app faz | O app não faz |
 |---|---|
 | Guarda o valor original antes de cada ajuste | Gravar na BIOS |
+| Só muda ajustes com um ponto de restauração recente | Abrir com o Windows sem você pedir |
 | Mostra a lista antes de limpar arquivos ou registro | Tocar em senhas, cookies ou histórico dos navegadores |
 | Faz um backup `.reg` antes de limpar o registro | Alterar os arquivos de programa do CS2: só opções de vídeo, opções de inicialização na Steam e cache de shaders |
 | Pede confirmação nos ajustes arriscados | Coletar ou enviar dados de uso |
 
-**Quando ele usa a internet:** para buscar drivers no Windows Update, instalar programas pelo winget, baixar o Visual C++ da Microsoft ou o BleachBit e medir servidores de DNS.
+**Quando ele usa a internet:** para consultar o driver no site da NVIDIA, buscar drivers no Windows Update, instalar programas pelo winget, baixar o Visual C++ da Microsoft ou o BleachBit e medir servidores de DNS.
+
+O histórico fica só no seu PC.
 
 **O que não volta por completo:**
 
@@ -133,11 +143,13 @@ Para ter um ícone na área de trabalho, abra `Criar atalho.cmd`.
 
 | Item | Situação |
 |---|---|
-| Testes automáticos com registro e sistema simulados | ✅ 1.230 verificações passaram |
-| Cliques na janela com um PC de exemplo | ✅ 55 verificações passaram |
-| Conferência só de leitura num Windows 11 real | ✅ Sem falhas, na versão anterior à troca de nome |
+| Testes automáticos com registro e sistema simulados | ✅ 1.288 verificações passaram |
+| Cliques na janela com um PC de exemplo | ✅ 67 verificações passaram |
+| Conferência só de leitura num Windows 11 real | ✅ Sem falhas, numa versão anterior a esta |
 | Abrir esta versão e o `.exe` num Windows real | ⏳ Falta confirmar |
 | Ligar e desfazer ajustes num Windows real | ⏳ Falta confirmar |
+| Ponto de restauração, bandeja e Abrir com o Windows num Windows real | ⏳ Falta confirmar |
+| Consulta do driver NVIDIA e atestação do TPM num Windows real | ⏳ Falta confirmar |
 | Modo Jogo com o CS2 e o FACEIT abertos | ⏳ Falta confirmar |
 | Ganho de FPS | ⏳ Nenhuma medição feita |
 
@@ -180,7 +192,7 @@ Programas sem assinatura que mudam o registro costumam gerar alerta. Não deslig
 ```text
 GrabeBoost.ps1      janela e fila de tarefas
 GrabeBoost.exe      lançador com ícone (código em lancador/)
-nucleo/             motor de backup, catálogo de ajustes, páginas e desenho da tela
+nucleo/             motor de backup, catálogo de ajustes, páginas, desenho da tela e início com o Windows
 modulos/            cs2, tweaks, modojogo, gpu e manutencao, cada um com seus testes
 recursos/           ícone e criador de atalho
 testes/             testes do motor, do conjunto e da janela
@@ -189,7 +201,7 @@ PESQUISA.md         fontes de parte dos ajustes e o que ficou de fora
 
 Um ajuste é um bloco de dados com nome, texto, selo e as operações que ele faz. O motor cuida de guardar, aplicar, conferir e desfazer. Para criar um, copie um bloco de [`nucleo/Catalogo.ps1`](nucleo/Catalogo.ps1).
 
-**Rodar os testes:** abra `Conferir.cmd`. Ele testa com dados simulados, lê o estado do seu PC sem mudar os ajustes e grava o resultado em `testes\resultado.txt` e `testes\resultado-leitura.txt`.
+**Rodar os testes:** abra `Conferir.cmd`. Ele testa com dados simulados, lê o estado do seu PC sem mudar os ajustes, consulta o driver no site da NVIDIA e grava o resultado em `testes\resultado.txt` e `testes\resultado-leitura.txt`.
 
 > [!IMPORTANT]
 > Esses dois arquivos têm informações do seu PC. Leia antes de colar em uma issue.

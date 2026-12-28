@@ -5,7 +5,7 @@ foreach ($a in $script:Catalogo) { foreach ($o in $a.Ops) { if ($o.T -eq 'Func')
 $script:FuncFalso['tcp|congestionamento'] = 'sem-bbr'; $script:FuncFalso['dns|placas'] = 'v4=;v6='; $script:FuncFalso['steam-localconfig|LaunchOptions do CS2'] = '-high -threads 9 +fps_max 0'
 function Get-DadosPc {
     $script:Motor.Pc = [pscustomobject]@{ Notebook = $false; Cpu = 'AMD Ryzen 5 5600'; Nucleos = '6 núcleos, 12 threads'; Gpu = 'NVIDIA GeForce RTX 4060'; Driver = '596.21'; Hz = 144; HzMax = 144; Tela = '1920 x 1080'; RamGB = 32; RamPentes = 2; RamVel = 3200; RamNominal = 3200
-        Placa = 'B550M'; Bios = 'F1'; BiosData = [datetime]'2025-06-10'; So = 'Windows 11 Pro'; Build = '26300'; Boot = (Get-Date).AddHours(-3); Hvci = $true; SecureBoot = $true; Tpm = $true; Bar1 = 256; Uefi = $true; Trim = $true; LivrePct = 41; LivreGB = 382; Faceit = $true
+        Placa = 'B550M'; PlacaMarca = 'Gigabyte'; Bios = 'F1'; BiosData = [datetime]'2025-06-10'; So = 'Windows 11 Pro'; Build = '26300'; Boot = (Get-Date).AddHours(-3); Hvci = $true; SecureBoot = $true; Tpm = $true; Bar1 = 256; Uefi = $true; Trim = $true; LivrePct = 41; LivreGB = 382; Faceit = $true
         Pesados = @([pscustomobject]@{ Nome = 'chrome'; MB = 1840 }, [pscustomobject]@{ Nome = 'Discord'; MB = 512 }); Disco = 'SSD NVMe 1 TB' }
     return $script:Motor.Pc
 }
@@ -39,7 +39,18 @@ function Get-ManutPastaInicializar { @() }
 function Get-ManutProgramas { foreach ($i in @('Discord', 'Discord Inc.', '1.0.9190', 310MB), @('Google Chrome', 'Google LLC', '143.0', 0), @('Steam', 'Valve Corporation', '2.10', 0)) { [pscustomobject]@{ Nome = $i[0]; Fabricante = $i[1]; Versao = $i[2]; Bytes = $i[3]; Chave = "HKLM:\falso\$($i[0])" } } }
 function Get-ManutQuarentena { @() }
 function Get-ManutVcRuntime { foreach ($a in 'x64', 'x86') { [pscustomobject]@{ Arquitetura = $a; Instalado = $true; Versao = 'v14.44' } } }
-function Get-ManutPontos { [pscustomobject]@{ Numero = 1; Nome = 'Windows Update'; Data = [datetime]'2026-12-20 10:15' } }
+$script:PontosFalsos = @([pscustomobject]@{ Numero = 1; Nome = 'Windows Update'; Data = (Get-Date).AddDays(-8) })
+function Get-ManutPontos { return $script:PontosFalsos }
+# desligada.txt na pasta de dados simula a Proteção do Sistema desligada
+function Test-ManutProtecaoDesligada { return Test-Path -LiteralPath (Join-Path $script:Motor.Dados 'desligada.txt') }
+function New-ManutPontoRestauracao([string]$Nome) { if (Test-ManutProtecaoDesligada) { throw 'A proteção está desligada.' }; $script:PontosFalsos = @([pscustomobject]@{ Numero = $script:PontosFalsos.Count + 1; Nome = $Nome; Data = (Get-Date) }) + $script:PontosFalsos }
+function Enable-ManutProtecao { [IO.File]::Delete((Join-Path $script:Motor.Dados 'desligada.txt')); 'Proteção do sistema ligada.' }
+$script:ResFalso = $false
+function Get-ResEstado { @{ Ligado = $script:ResFalso; Pasta = 'C:\Program Files\GrabeBoost'; Desatualizado = $false; OutraConta = $false } }
+function Enable-ResInicio { $script:ResFalso = $true; 'O Grabe Boost vai abrir na bandeja quando você entrar no Windows.' }
+function Disable-ResInicio { $script:ResFalso = $false; 'O Grabe Boost não abre mais com o Windows.' }
+function Get-ManutNvidia { [pscustomobject]@{ Estado = 'novo'; Placa = 'NVIDIA GeForce RTX 4060'; Instalada = '596.21'; Nova = '621.47'; Data = [datetime]'2026-12-01'; Texto = 'Há a versão 621.47. Você usa a 596.21.'; Pagina = 'https://www.nvidia.com/Download/index.aspx' } }
+function Get-SinalTogs { @{ Instalado = $true; Mexeu = $true; Plano = $false } }
 function Get-ManutRegBackups { @() }
 function Test-ManutDnsLatencia { [pscustomobject]@{ Id = 'cloudflare'; Nome = 'Cloudflare'; Servidor = '1.1.1.1'; Ms = 8.4; Falhas = 0 } }
 function Get-ModojogoRamUso { 47 }

@@ -267,6 +267,21 @@ try {
 }
 finally { [IO.Directory]::Delete($tmp, $true) }
 
+# ===== Driver direto da NVIDIA (respostas no formato do site) =====
+$tmpNv = Join-Path ([IO.Path]::GetTempPath()) ('mn_' + [guid]::NewGuid().ToString('N')); Initialize-MotorFalso $tmpNv
+$script:NvLista = '<?xml version="1.0" encoding="UTF-8"?><LookupValueSearch><LookupValues><LookupValue ParentID="131"><Name>NVIDIA GeForce RTX 4060 Ti</Name><Value>1076</Value></LookupValue><LookupValue ParentID="131"><Name>NVIDIA GeForce RTX 4060</Name><Value>1078</Value></LookupValue><LookupValue ParentID="1"><Name>GeForce GTX 1650</Name><Value>5</Value></LookupValue><LookupValue ParentID="2"><Name>GeForce GTX 1650</Name><Value>6</Value></LookupValue></LookupValues></LookupValueSearch>'
+$script:NvResp = '{"Success":"1","IDS":[{"downloadInfo":{"Version":"621.47","ReleaseDateTime":"Tue Dec 01, 2026","DetailsURL":"https://www.nvidia.com/en-us/drivers/details/288950/","Name":"x"}}]}'; $script:NvUrls = @()
+function Get-ManutTextoWeb([string]$url) { $script:NvUrls += $url; if ($url -match 'lookupValueSearch') { return $script:NvLista }; if (-not $script:NvResp) { throw 'sem rede' }; return $script:NvResp }
+$script:Motor.Pc = [pscustomobject]@{ Gpu = 'NVIDIA GeForce RTX 4060'; Driver = '610.10'; Build = '26100' }
+$n = Get-ManutNvidia; Confirm-Que 'NVIDIA: versão nova, com data e página' ($n.Estado -eq 'novo' -and $n.Nova -eq '621.47' -and $n.Data.Month -eq 12 -and $n.Pagina -like '*288950*'); Confirm-Que 'NVIDIA: placa e Windows certos na consulta' ($script:NvUrls[-1] -match 'psid=131&pfid=1078&osID=135')
+$script:Motor.Pc.Driver = '621.47'; Confirm-Que 'NVIDIA: em dia' ((Get-ManutNvidia).Estado -eq 'emdia'); $script:Motor.Pc.Driver = '622.00'; Confirm-Que 'NVIDIA: mais nova que a do site não vira aviso' ((Get-ManutNvidia).Estado -eq 'emdia')
+$certa = $script:NvResp; $script:NvResp = $certa.Replace('https://www.nvidia.com/en-us', 'https://nvidia.com.golpe.example'); Confirm-Que 'NVIDIA: endereço estranho é trocado pelo oficial' ((Get-ManutNvidia).Pagina -eq $script:ManutNvPagina)
+foreach ($x in '', '<html>', '{"Success":"0","IDS":[]}', '{"Success":"1","IDS":[{"downloadInfo":{"Version":"nova"}}]}') { $script:NvResp = $x; Confirm-Que "NVIDIA: resposta estranha vira desconhecido ($x)" ((Get-ManutNvidia).Estado -eq 'desconhecido') }
+$script:NvResp = $certa; $script:Motor.Pc.Gpu = 'NVIDIA GeForce GTX 1650'; Confirm-Que 'NVIDIA: nome repetido não é chute' ((Get-ManutNvidia).Estado -eq 'desconhecido')
+$script:Motor.Pc.Gpu = 'AMD Radeon RX 7600'; $q = $script:NvUrls.Count; Confirm-Que 'NVIDIA: placa AMD nem consulta a rede' ((Get-ManutNvidia).Estado -eq 'nao-se-aplica' -and $script:NvUrls.Count -eq $q)
+$script:Abertos = @(); [void](Open-ManutNvidia 'file:///C:/x.exe'); Confirm-Que 'NVIDIA: só abre página da NVIDIA' ("$($script:Abertos)" -match 'explorer\.exe "https://www\.nvidia\.com/')
+Remove-Item $tmpNv -Recurse -Force -ErrorAction SilentlyContinue
+
 # ===== Ponto de restauração (precisa da função original) =====
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('mn_' + [guid]::NewGuid().ToString('N')); [void][IO.Directory]::CreateDirectory($tmp)
 try {

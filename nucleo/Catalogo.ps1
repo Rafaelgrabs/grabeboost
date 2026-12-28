@@ -8,6 +8,10 @@ $script:Selos = @{
     testar   = @('Teste A/B', '#FFB454'); gosto   = @('Preferência', '#B4B9CC')
 }
 
+# Alto desempenho, Desempenho Máximo e as cópias dele feitas por este app e pelo TogsBoost
+$script:PlanosFortes = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', 'e9a42b02-d5df-448d-aa00-03f14749eb61', 'b0057b00-57ca-4d3a-9a11-6d6575626f6f', '99999999-9999-9999-9999-999999999999'
+
+#   RecSe: recomendado só se este bloco, que recebe os dados do PC, disser que sim
 $script:Catalogo = @(
     # ----- Windows -----
     @{ Id = 'gravacao'; Icone = 'E714'; Curto = 'Gravação em segundo plano'; Pagina = 'windows'; Selo = 'funciona'; Rec = $true; Nome = 'Desligar gravação do Game Bar'
@@ -20,7 +24,8 @@ $script:Catalogo = @(
        Texto = 'O Windows pode usar seu upload para distribuir atualizações, o que atrapalha o ping. Depois disto, Configurações mostra "gerenciado pela organização" nessa opção: é normal.'
        Ops = @(@{ T = 'Reg'; P = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'; N = 'DODownloadMode'; K = 'DWord'; V = 0 }) }
     @{ Id = 'janela'; Icone = 'E7C4'; Curto = 'Jogos em janela'; Pagina = 'windows'; Selo = 'funciona'; Rec = $true; Nome = 'Otimizações para jogos em janela'
-       Texto = 'Reduz a latência de jogos DirectX 10 e 11 em janela ou janela sem borda, segundo a Microsoft. Em tela cheia não muda nada.'
+       Texto = 'Reduz a latência de jogos DirectX 10 e 11 em janela ou janela sem borda, segundo a Microsoft. Em tela cheia não muda nada. Só existe no Windows 11.'
+       Requisitos = { param($pc) -not $pc.Build -or [int]$pc.Build -ge 22000 }
        Ops = @(@{ T = 'Dx'; P = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'; N = 'SwapEffectUpgradeEnable'; V = 1 }) }
     @{ Id = 'modojogo'; Icone = 'E7FC'; Curto = 'Modo de Jogo'; Pagina = 'windows'; Selo = 'pequeno'; Rec = $true; Nome = 'Modo de Jogo'
        Texto = 'Segura o Windows Update e tarefas de fundo enquanto você joga. Já vem ligado de fábrica.'
@@ -43,7 +48,10 @@ $script:Catalogo = @(
 
     # ----- Hardware -----
     @{ Id = 'modoenergia'; Icone = 'E945'; Curto = 'Modo de energia'; Pagina = 'hardware'; Selo = 'pequeno'; Rec = $true; Nome = 'Modo de energia: Melhor desempenho'
-       Texto = 'Mantém o plano Equilibrado, que é o indicado para o Ryzen 5000, e só pede ao Windows para priorizar desempenho.'
+       Texto = 'Mantém o plano Equilibrado e só pede ao Windows para priorizar desempenho.'
+       # Nos planos de desempenho o Windows ignora este modo: não há o que ligar.
+       Requisitos = { (Read-PlanoAtivo) -notin $script:PlanosFortes }
+       RecSe = { param($pc) -not $pc.Notebook }
        Ops = @(@{ T = 'Modo'; P = 'overlay'; N = 'ativo'; V = 'ded574b5-45a0-4f42-8737-46345c09c238' }) }
     @{ Id = 'rede'; Icone = 'E839'; Curto = 'Economia da rede'; Pagina = 'hardware'; Selo = 'pequeno'; Rec = $true; FechaCs2 = $true; Nome = 'Desligar economia de energia da placa de rede'
        Texto = 'Evita que o link adormeça e acorde (EEE, Green Ethernet e Power Saving). Ajuda na estabilidade; não baixa o ping médio. A internet cai por alguns segundos ao aplicar.'
@@ -52,7 +60,7 @@ $script:Catalogo = @(
        Texto = 'As fontes se contradizem: há quem ganhe estabilidade no CS2 e quem perca. O DLSS Frame Generation precisa dele ligado. Meça antes e depois. Vale após reiniciar.'
        Ops = @(@{ T = 'Reg'; P = 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers'; N = 'HwSchMode'; K = 'DWord'; V = 1 }) }
     @{ Id = 'plano'; Icone = 'EC4A'; Curto = 'Plano de energia'; Pagina = 'hardware'; Selo = 'testar'; Rec = $false; Nome = 'Plano Alto desempenho'
-       Texto = 'Impede núcleos de dormirem. No Ryzen 5000 os testes que achei mostram pouca ou nenhuma diferença em jogos, com mais consumo parado.'
+       Texto = 'Impede núcleos de dormirem. Os testes que achei mostram pouca ou nenhuma diferença em jogos, com mais consumo parado.'
        Ops = @(@{ T = 'Plano'; P = 'esquema'; N = 'ativo'; V = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' }) }
     @{ Id = 'usb'; Icone = 'E88E'; Curto = 'USB'; Pagina = 'hardware'; Selo = 'testar'; Rec = $false; Nome = 'Desligar suspensão seletiva de USB'
        Texto = 'Use se mouse, teclado ou headset falham ou demoram a responder. Sem esse sintoma, não espere diferença.'
@@ -69,7 +77,7 @@ $script:Catalogo = @(
        Texto = 'Reduz o atraso entre o clique e a tela. Não aumenta FPS.'
        Ops = @(@{ T = 'Cs2'; N = 'setting.r_low_latency'; V = '1'; Min = 1 }) }
     @{ Id = 'cs2msaa'; Icone = 'E91B'; Curto = 'MSAA'; Pagina = 'cs2'; Selo = 'testar'; Rec = $false; FechaCs2 = $true; Nome = 'MSAA 4x'
-       Texto = 'Bordas mais limpas para enxergar inimigos de longe. Não aumenta FPS: aproveita a sobra da sua placa de vídeo. Meça e desfaça se o 1% low cair.'
+       Texto = 'Bordas mais limpas para enxergar inimigos de longe. Não aumenta FPS: aproveita a sobra da placa de vídeo, se houver. Meça e desfaça se o 1% low cair.'
        Ops = @(@{ T = 'Cs2'; N = 'setting.msaa_samples'; V = '4'; Min = 4 }) }
 )
 

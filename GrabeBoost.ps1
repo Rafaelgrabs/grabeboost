@@ -3,11 +3,14 @@
 param(
     [string]$Sid,            # usuário que abriu o app, preenchido na elevação
     [switch]$DesfazerTudo,   # desfaz tudo sem abrir a interface
+    [switch]$Escondido,      # aberto pela tarefa do Windows: começa na bandeja, sem janela
     [string]$Captura,        # só desenvolvimento: salva imagens das páginas nesta pasta, com a janela fora da tela
     [string]$RaizTeste,      # só desenvolvimento, com -Captura: usa este registro de mentira
     [switch]$Ensaio,         # só desenvolvimento, com -RaizTeste: ensaia os cliques em vez de fotografar
     [string]$Preparo         # só desenvolvimento, com -Captura: script carregado depois do motor (dados e módulos de mentira)
 )
+# Aberto sozinho e como administrador: só carrega módulos das pastas do Windows, nunca das do usuário.
+if ($Escondido) { $env:PSModulePath = [Environment]::SystemDirectory + '\WindowsPowerShell\v1.0\Modules;' + [Environment]::GetFolderPath('ProgramFiles') + '\WindowsPowerShell\Modules' }
 $ErrorActionPreference = 'Stop'
 $NomeApp = 'Grabe Boost'
 $Pasta = $PSScriptRoot
@@ -15,6 +18,19 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $Sid) { $Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }
+if ($Escondido -and -not $admin) { exit }   # sozinho, nunca pede permissão
+# Se o app já está aberto como administrador, talvez escondido na bandeja, este só pede para ele aparecer. Assim o atalho não pede permissão à toa.
+$NomeAviso = 'Local\GrabeBoost.Mostrar'
+function Send-Mostrar {
+    $e = $null
+    try { if ([Threading.EventWaitHandle]::TryOpenExisting($NomeAviso, [ref]$e)) { [void]$e.Set(); $e.Close(); return $true } }
+    catch {
+        # Um usuário comum só tem direito de avisar, e o .NET Framework precisa que isso seja dito.
+        try { $e = [Threading.EventWaitHandle]::OpenExisting($NomeAviso, [Security.AccessControl.EventWaitHandleRights]::Modify); [void]$e.Set(); $e.Close(); return $true } catch { }
+    }
+    return $false
+}
+if (-not $admin -and -not $Captura -and -not $DesfazerTudo -and (Send-Mostrar)) { exit }
 if (-not $admin -and -not $Captura) {
     $a = "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$PSCommandPath`" -Sid $Sid"
     if ($DesfazerTudo) { $a += ' -DesfazerTudo' }
@@ -38,7 +54,8 @@ if ($Preparo) { . $Preparo }
 $mutex = New-Object Threading.Mutex $false, 'Local\MeuBoost'
 if (-not $Captura) {
     $livre = $false; try { $livre = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $livre = $true }
-    if (-not $livre) { [Windows.MessageBox]::Show($(if ($DesfazerTudo) { 'Feche o Grabe Boost antes de desfazer tudo.' } else { 'O Grabe Boost já está aberto.' }), $NomeApp) | Out-Null; exit }
+    if (-not $livre -and ($Escondido -or (-not $DesfazerTudo -and (Send-Mostrar)))) { exit }
+    if (-not $livre) { [Windows.MessageBox]::Show($(if ($DesfazerTudo) { 'Feche o Grabe Boost antes de desfazer tudo. Se ele está na bandeja, ao lado do relógio, clique com o botão direito e escolha Sair.' } else { 'O Grabe Boost já está aberto.' }), $NomeApp) | Out-Null; exit }
 }
 if ($DesfazerTudo) {
     . "$Pasta\nucleo\Integracao.ps1"
@@ -148,7 +165,7 @@ $script:Pag = 'inicio'; $script:Dados = $null; $script:Estados = @{}; $script:Av
 $script:Mudando = @{}      # id -> fila | reler: a chave fica em "conferindo" até o motor reler
 $script:Medidas = @{}      # id da ação -> texto de Medir
 $script:Extra = @{}        # leitura feita ao abrir a página -> @{ Estado = lendo | ok | erro; Dados; Erro }
-$script:Listas = @{ Limpeza = @() }; $script:Mj = @{ Ativo = $false }; $script:Passo = @{ Jogo = $null; Ligados = @(); Falhas = @{} }; $script:Sobras = $null; $script:DnsMedido = $null
+$script:Listas = @{ Limpeza = @() }; $script:Mj = @{ Ativo = $false }; $script:Passo = @{ Jogo = $null; Ligados = @(); Falhas = @{} }; $script:Sobras = $null; $script:DnsMedido = $null; $script:Togs = $null
 $Menta = '#4FE0B8'; $Ambar = '#FFC95C'; $Gelo = '#8FD6E4'; $Risco = '#FF9AA8'; $Fraco = '#A9B9C5'
 $Anima = -not $Captura -and [Windows.SystemParameters]::ClientAreaAnimation
 
@@ -227,6 +244,7 @@ function Show-Dialogo([string]$titulo, [string]$texto, [string]$sim, [string]$na
     # Um diálogo por vez: aviso espera a vez, e pergunta que chega no meio de outra vale como Cancelar.
     if ($script:DlgQuadro) { if (-not $nao) { $script:AvisosNaVez.Enqueue(@($titulo, $texto)) }; return $false }
     if ($Captura) { Write-Host "DIALOGO: $titulo / $($texto -replace '\s*\n\s*', ' / ')"; $script:UltimoDialogo = "$titulo`n$texto"; return [bool]($nao -and $RaizTeste -and $script:RespostaDialogo) }
+    if (-not $janela.IsVisible) { Show-Janela }   # na bandeja ninguém veria a pergunta
     Set-Dialogo $titulo $texto $sim $nao; $ui.dlgCampo.Visibility = $(if ($Campo) { 'Visible' } else { 'Collapsed' })
     # Em ação sem volta, Enter cai em Cancelar.
     [void]$(if ($Campo) { $ui.dlgCampo.Focus() } elseif ($Cuidado) { $ui.dlgNao.Focus() } else { $ui.dlgSim.Focus() })
@@ -250,7 +268,7 @@ function Format-Plural([int]$n, [string]$um, [string]$varios) { if ($n -eq 1) { 
 # ---------- Preferências da tela ----------
 $script:ArquivoTela = Join-Path $script:Motor.Dados 'tela.json'
 function Read-Tela {
-    $c = @{ ponto = $false; arriscados = $true }
+    $c = @{ bandeja = $false; arriscados = $true }
     try { if (Test-Path -LiteralPath $script:ArquivoTela) { $j = [IO.File]::ReadAllText($script:ArquivoTela) | ConvertFrom-Json; foreach ($k in @($c.Keys)) { if ($null -ne $j.$k) { $c[$k] = [bool]$j.$k } } } } catch { }
     return $c
 }
@@ -340,17 +358,17 @@ $CodEstados = {
         if ($e.hagsoff) { if ($h -eq -1) { $e.hagsoff = 'indisponivel' } elseif ($h -eq 0) { $e.hagsoff = 'ligado' } }
         if ($e['gpu-hags']) { if ($h -eq -1) { $e['gpu-hags'] = 'indisponivel' } elseif ($h -eq 1 -and $null -eq (Read-Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode')) { $e['gpu-hags'] = 'ligado' } }
     }
-    @{ Estados = $e; Avisos = $av; Inicio = @(Get-Inicializacao) }
+    @{ Estados = $e; Avisos = $av; Inicio = @(Get-Inicializacao); Togs = Get-SinalTogs }
 }.ToString()
 # Leituras de cada página. Rodam ao abrir a página, uma vez, e de novo quando algo dela muda.
 $CodExtra = @{
     cs2 = 'if (-not (Test-Funcao "Get-Cs2Deteccao")) { throw "O módulo do CS2 não carregou." }; $d = Get-Cs2Deteccao; $l = $null; try { $l = Get-Cs2LaunchOptions } catch { }; $df = @{}; foreach ($i in "cs2-video-pro", "cs2-video-modesto") { try { $df[$i] = @(Get-Cs2VideoDiff $i) } catch { } }; @{ Contas = @($d.Contas); Conta = $d.Conta; Launch = $l; Diff = $df; Checklist = @(Get-Cs2Checklist) }'
     perif = '@{ L = @(Get-GpuPerifericos) }'; bios = '@{ L = @(Get-GpuBiosEstado) }'; saude = '@{ L = @(Get-ManutSaude) }'
-    drivers = '@{ Drivers = @(Get-ManutDrivers | Where-Object { $_.Terceiros }); Historico = @(Get-ManutHistoricoDrivers) }'; novos = '@{ L = @(Find-ManutDriverNovo) }'
+    inicio = 'Get-ResEstado'; nvidia = '@{ N = Get-ManutNvidia }'; drivers = '@{ Drivers = @(Get-ManutDrivers | Where-Object { $_.Terceiros }); Historico = @(Get-ManutHistoricoDrivers) }'; novos = '@{ L = @(Find-ManutDriverNovo) }'
     fundo = '@{ L = @(Get-ManutPastaInicializar) + @(Get-ManutServicos) + @(Get-ManutTarefas) }'; programas = '@{ L = @(Get-ManutProgramas) }'; quarentena = '@{ L = @(Get-ManutQuarentena) }'
     pontos = '$p = @(); if ($script:Motor.Admin) { $p = @(Get-ManutPontos) }; @{ Pontos = $p; Registro = @(Get-ManutRegBackups | ForEach-Object { @{ Nome = $_.Name; Caminho = $_.FullName; Data = $_.LastWriteTime.ToString("dd/MM/yyyy HH:mm") } }) }'
 }
-$ExtrasDaPagina = @{ cs2 = @('cs2'); hardware = @('perif'); bios = @('bios'); analise = @('saude'); drivers = @('drivers'); apps = @('fundo', 'quarentena', 'programas'); backup = @('pontos') }
+$ExtrasDaPagina = @{ cs2 = @('cs2'); hardware = @('perif'); bios = @('bios'); analise = @('saude'); drivers = @('drivers'); apps = @('fundo', 'quarentena', 'programas'); backup = @('pontos'); config = @('inicio') }
 
 . "$Pasta\nucleo\Secoes.ps1"
 
@@ -400,14 +418,14 @@ function Request-Estados([string[]]$Ids) {
         if ($ultima) { Clear-Mudando }
         if ($erro) { Set-Status "Não consegui ler os ajustes: $erro" 'erro'; Update-Pagina; return }
         $v = $r[$r.Count - 1]; foreach ($k in $v.Estados.Keys) { $script:Estados[$k] = $v.Estados[$k] }; foreach ($k in $v.Avisos.Keys) { $script:Avisos[$k] = $v.Avisos[$k] }
-        $script:Inicio = @($v.Inicio); Update-Pagina
+        $script:Inicio = @($v.Inicio); if ($v.Togs) { $script:Togs = $v.Togs }; Update-Pagina
     }
     if ($Ids) { Start-Fundo $CodEstados @{ Ids = $Ids } -Vez 1 $fim -Ctx $true; return }
     foreach ($l in 1, 2) { Start-Fundo $CodEstados @{ Leva = $l } -Vez 1 $fim -Ctx ($l -eq 2) }
     Start-Fundo $CodEstados @{ Leva = 3 } $fim -Ctx $true
 }
 function Request-Dados {
-    Start-Fundo '$script:Motor.Pc = Get-DadosPc; $script:Motor.Pc' $null -Vez 1 { param($r, $erro)
+    Start-Fundo '$script:Motor.Pc = Get-DadosPc; Update-Recomendados $script:Motor.Pc; $script:Motor.Pc' $null -Vez 1 { param($r, $erro)
         if ($erro) { Set-Status "Não consegui ler o hardware: $erro" 'erro'; return }
         $script:Dados = $r[$r.Count - 1]; Update-Pagina
     }
@@ -436,19 +454,57 @@ function Request-Medidas([string]$pagina) {
     }
 }
 # Tarefa que muda algo: mostra que está rodando, conta o resultado ou o erro, e depois relê o que ela afeta.
-function Request-Tarefa([string]$id, [string]$rotulo, [string]$codigo, $arg, [scriptblock]$Depois, [string[]]$Reler, [switch]$Estados, [switch]$Quieto) {
+function Request-Tarefa([string]$id, [string]$rotulo, [string]$codigo, $arg, [scriptblock]$Depois, [string[]]$Reler, [switch]$Estados, [switch]$Quieto, [string]$Hist, [switch]$SempreDepois, $Ctx2) {
     if ($script:Mudando.ContainsKey($id)) { return }
     $script:Mudando[$id] = 'fila'; Update-Pagina; if (-not $Quieto) { Set-Status "$rotulo..." 'ocupado' }
-    Start-Fundo $codigo $arg -Grava -Ctx @{ Id = $id; Rotulo = $rotulo; Depois = $Depois; Reler = $Reler; Estados = [bool]$Estados; Quieto = [bool]$Quieto } { param($r, $erro, $c)
+    Start-Fundo $codigo $arg -Grava -Ctx @{ Id = $id; Rotulo = $rotulo; Depois = $Depois; Reler = $Reler; Estados = [bool]$Estados; Quieto = [bool]$Quieto; Hist = $Hist; SempreDepois = [bool]$SempreDepois; Ctx2 = $Ctx2 } { param($r, $erro, $c)
         $script:Mudando.Remove($c.Id); $script:Medidas.Remove($c.Id)
         foreach ($k in $c.Reler) { Request-Extra $k -DeNovo }; if ($c.Estados) { Request-Estados }; Request-Medidas $script:Pag
-        if ($erro) { Update-Pagina; Set-Status 'Não terminou.' 'erro'; Show-Aviso $erro $c.Rotulo; return }
+        if ($c.Hist) { $d = if ($erro) { $erro } elseif ($c.Depois) { '' } else { (@($r | Where-Object { $_ -is [string] }) -join ' ') }; Add-Historico $c.Hist $c.Rotulo (-not $erro) $d }
+        if ($erro) { if ($c.SempreDepois) { & $c.Depois $null $c $erro }; Update-Pagina; Set-Status 'Não terminou.' 'erro'; Show-Aviso $erro $c.Rotulo; return }
         if ($c.Depois) { & $c.Depois $r $c; Update-Pagina; return }
         Update-Pagina; $t = (@($r) -join "`n").Trim()
         if ($t -match "`n" -or $t.Length -gt 110) { Set-Status 'Pronto.'; Show-Aviso $t $c.Rotulo } elseif (-not $c.Quieto) { Set-Status $(if ($t) { $t } else { "Feito: $($c.Rotulo)" }) }
     }
 }
+# Nada é mudado sem um ponto de restauração das últimas 24 horas. Olhar é livre, e desfazer nunca espera por ele.
+# $fn é a função que segue quando o ponto existe; $ids são as linhas que ficam em "conferindo" até lá.
+$script:PontoAte = [datetime]::MinValue; $script:PontoFila = New-Object Collections.ArrayList
+function Request-ComPonto([string]$fn, [object[]]$com, [string[]]$ids) {
+    if ((Get-Date) -lt $script:PontoAte) { & $fn @com; return }
+    foreach ($i in $ids) { $script:Mudando[$i] = 'ponto' }
+    [void]$script:PontoFila.Add(@{ Fn = $fn; Com = $com; Ids = $ids }); Update-Pagina
+    if ($script:PontoFila.Count -gt 1) { return }
+    Set-Status 'Conferindo o ponto de restauração. Se precisar criar um, leva até um minuto.' 'ocupado'
+    Start-Fundo 'Confirm-PontoSessao' $null -Grava { param($r, $erro)
+        $v = if ($erro) { @{ Ok = $false; Motivo = $erro } } else { $r[$r.Count - 1] }
+        $espera = @($script:PontoFila); $script:PontoFila.Clear()
+        foreach ($e in $espera) { foreach ($i in $e.Ids) { $script:Mudando.Remove($i) } }
+        if ($v.Ok) {
+            $script:PontoAte = $v.Ate; if ($v.Criado) { Add-Historico 'acao' 'Criar ponto de restauração' $true $v.Nome; if ($script:Extra.pontos) { Request-Extra 'pontos' -DeNovo } }
+            foreach ($e in $espera) { $com = $e.Com; & $e.Fn @com }; return
+        }
+        Add-Historico 'acao' 'Criar ponto de restauração' $false $v.Motivo
+        Update-Pagina; Set-Status 'Nada foi mudado.' 'erro'
+        if (-not $v.Desligada) { Show-Aviso "Sem um ponto de restauração, o Grabe Boost não muda nada.`n`nO Windows respondeu: $($v.Motivo)" 'Não consegui criar o ponto de restauração'; return }
+        if (Show-Dialogo 'Ligar a Proteção do Sistema?' "O Grabe Boost só muda o seu PC depois de criar um ponto de restauração, e a Proteção do Sistema do Windows está desligada.`n`nLigada, ela reserva uma parte do disco $env:SystemDrive para guardar os pontos." 'Ligar e continuar' 'Cancelar') {
+            foreach ($e in $espera) { foreach ($i in $e.Ids) { $script:Mudando[$i] = 'ponto' } }; $script:PontoEspera = $espera
+            Request-Tarefa 'protecao' 'Ligando a Proteção do Sistema' '$t = Enable-ManutProtecao; if (Test-ManutProtecaoDesligada) { throw "O Windows não ligou a Proteção do Sistema. Pode haver uma regra da sua organização." }; $t' $null -Hist 'acao' { param($r, $c, $erro)
+                $espera = $script:PontoEspera; $script:PontoEspera = $null
+                foreach ($e in $espera) { foreach ($i in $e.Ids) { $script:Mudando.Remove($i) } }
+                if ($erro) { return }; foreach ($e in $espera) { Request-ComPonto $e.Fn $e.Com $e.Ids }
+            } -SempreDepois
+        }
+    }
+}
 function Request-Mudanca([string]$id, [bool]$ligar) {
+    if ($script:Mudando.ContainsKey($id)) { return }
+    $a = $script:Catalogo | Where-Object { $_.Id -eq $id } | Select-Object -First 1
+    # Na lista do que abre com o Windows, desligar é que é a mudança, e religar o que o app desligou é desfazer.
+    $muda = if ($id -like 'inicio:*') { -not $ligar -or -not (Read-Backup).Contains($id) } else { $ligar -and -not $a.AoVivo }
+    if ($muda) { Request-ComPonto 'Request-MudancaJa' @($id, $ligar) @($id) } else { Request-MudancaJa $id $ligar }
+}
+function Request-MudancaJa([string]$id, [bool]$ligar) {
     if ($script:Mudando.ContainsKey($id)) { return }
     $a = $script:Catalogo | Where-Object { $_.Id -eq $id } | Select-Object -First 1; $vivo = [bool]$a.AoVivo
     $script:Mudando[$id] = 'fila'; Set-Status $(if ($vivo) { 'Salvando...' } elseif ($ligar) { 'Aplicando...' } else { 'Desfazendo...' }) 'ocupado'
@@ -474,12 +530,21 @@ function Request-Acao($a) {
     if ($script:Mudando.ContainsKey($a.Id)) { return }
     if ($a.FechaCs2 -and (Test-Cs2Aberto)) { Show-Aviso 'Feche o CS2 primeiro.'; return }
     if ($a.Irreversivel -and -not (Show-Dialogo "$($a.Nome)?" "$($a.Texto)`n`nIsto não pode ser desfeito pelo Grabe Boost." $(if ($a.Botao) { $a.Botao } else { 'Executar' }) 'Cancelar' -Cuidado)) { return }
+    if ($AcoesComPonto -contains $a.Id) { Request-ComPonto 'Request-AcaoJa' @(, $a) @($a.Id) } else { Request-AcaoJa $a }
+}
+# As que mexem na configuração do Windows ou em programas. Consertos e limpezas de arquivo não: um ponto de restauração não traz arquivo de volta.
+$AcoesComPonto = 'cs2-preset-seguro', 'mn-vcredist', 'mn-redereset'
+function Request-AcaoJa($a) {
     $rel = @(); if ($a.Id -like 'mn-*' -and $a.Pagina -eq 'backup') { $rel = @('pontos') }
-    Request-Tarefa $a.Id $a.Nome 'param($id) $a = $script:Acoes | Where-Object { $_.Id -eq $id } | Select-Object -First 1; (@(& $a.Executar) | ForEach-Object { "$_" }) -join "`n"' $a.Id -Reler $rel -Estados:($a.Id -like 'cs2-*')
+    Request-Tarefa $a.Id $a.Nome -Hist 'acao' 'param($id) $a = $script:Acoes | Where-Object { $_.Id -eq $id } | Select-Object -First 1; (@(& $a.Executar) | ForEach-Object { "$_" }) -join "`n"' $a.Id -Reler $rel -Estados:($a.Id -like 'cs2-*')
 }
 function Request-Lote([string[]]$ids, [bool]$ligar, [string]$bom, [string]$ruim) {
+    if ($ligar) { Request-ComPonto 'Request-LoteJa' @($ids, $ligar, $bom, $ruim) $ids } else { Request-LoteJa $ids $ligar $bom $ruim }
+}
+function Request-LoteJa([string[]]$ids, [bool]$ligar, [string]$bom, [string]$ruim) {
+    Set-Status $(if ($ligar) { 'Aplicando...' } else { 'Desfazendo...' }) 'ocupado'
     foreach ($i in $ids) { $script:Mudando[$i] = 'fila' }; Update-Pagina
-    Start-Fundo 'param($x) if ($x.Ponto) { try { [void](New-ManutPontoRestauracao "Grabe Boost") } catch { throw "Nada foi aplicado, porque o ponto de restauração falhou: $($_.Exception.Message)" } }; foreach ($i in $x.Ids) { $a = $null; try { $a = Find-Ajuste $i; if (-not $a) { throw "este ajuste não existe mais no app." }; if ($x.Ligar) { Enable-Ajuste $a | Out-Null } else { Disable-Ajuste $a | Out-Null } } catch { "$(if ($a) { $a.Nome } else { $i }): $($_.Exception.Message)" } }' @{ Ids = $ids; Ligar = $ligar; Ponto = [bool]($ligar -and $script:Tela.ponto) } -Grava -Ctx @{ Ids = $ids; Bom = $bom; Ruim = $ruim } { param($r, $erro, $c)
+    Start-Fundo 'param($x) foreach ($i in $x.Ids) { $a = $null; try { $a = Find-Ajuste $i; if (-not $a) { throw "este ajuste não existe mais no app." }; if ($x.Ligar) { Enable-Ajuste $a | Out-Null } else { Disable-Ajuste $a | Out-Null } } catch { "$(if ($a) { $a.Nome } else { $i }): $($_.Exception.Message)" } }' @{ Ids = $ids; Ligar = $ligar } -Grava -Ctx @{ Ids = $ids; Bom = $bom; Ruim = $ruim } { param($r, $erro, $c)
         foreach ($k in $c.Ids) { $script:Mudando[$k] = 'reler' }; Request-Estados $c.Ids; if ($script:Extra.fundo) { Request-Extra 'fundo' -DeNovo }
         if ($erro -or $r.Count) { Set-Status 'Terminou com avisos.' 'erro'; Show-Aviso $(if ($erro) { $erro } else { @($r) -join "`n" }) $c.Ruim } else { Set-Status $c.Bom }
     }
@@ -494,7 +559,6 @@ function Invoke-Recomendados {
     if ($depois.Count) { $t += "`n`nFicam para quando o CS2 estiver fechado:`n$(@($depois | ForEach-Object { $_.Nome }) -join "`n")" }
     $t += "`n`nTudo pode ser desfeito em Backup."
     if (-not (Show-Dialogo "Aplicar $(Format-Plural $ja.Count 'ajuste' 'ajustes')?" $t 'Aplicar' 'Cancelar')) { return }
-    Set-Status 'Aplicando os recomendados...' 'ocupado'
     Request-Lote @($ja | ForEach-Object { $_.Id }) $true 'Recomendados aplicados e conferidos.' 'Nem tudo foi aplicado'
 }
 # Limpeza em dois passos: primeiro a lista, depois a confirmação. O que sai é exatamente o que foi mostrado.
@@ -510,10 +574,16 @@ function Invoke-Previa([string]$id, [string]$prefixo) {
         else { $t = (@($v.Itens | Select-Object -First 30 | ForEach-Object { "$($_.Mostra)`n   $($_.Motivo)" }) -join "`n") + $(if ($v.Itens.Count -gt 30) { "`ne mais $($v.Itens.Count - 30)" }) + "`n`nUm backup .reg é feito antes. Para voltar atrás, vá em Backup." }
         Set-Status $v.Texto
         if (-not (Show-Dialogo $(if ($id -eq 'mn-limpar') { "Apagar $($v.Texto)?" } else { "Limpar $($v.Texto) do registro?" }) $t 'Apagar' 'Cancelar' -Cuidado)) { return }
-        Request-Tarefa $id 'Limpando' 'param($x) $a = $script:Acoes | Where-Object { $_.Id -eq $x.Id } | Select-Object -First 1; (& $a.Executar $x.P) -join "`n"' @{ Id = $id; P = $v } -Reler @(if ($id -eq 'mn-registro' -and $script:Extra.pontos) { 'pontos' })
-        if ($id -eq 'mn-limpar') { Request-Limpeza }
+        if ($id -eq 'mn-registro') { Request-ComPonto 'Request-LimpezaJa' @($id, $v) @($id) } else { Request-LimpezaJa $id $v }
     }
 }
+function Request-LimpezaJa([string]$id, $v) {
+    Request-Tarefa $id $(if ($id -eq 'mn-limpar') { 'Limpar arquivos' } else { 'Limpar o registro' }) 'param($x) $a = $script:Acoes | Where-Object { $_.Id -eq $x.Id } | Select-Object -First 1; (& $a.Executar $x.P) -join "`n"' @{ Id = $id; P = $v } -Hist 'limpeza' -Reler @(if ($id -eq 'mn-registro' -and $script:Extra.pontos) { 'pontos' })
+    if ($id -eq 'mn-limpar') { Request-Limpeza }
+}
+# Tarefa que só pode rodar com ponto de restauração: mesmos argumentos de Request-Tarefa, num só pacote.
+function Request-TarefaComPonto([hashtable]$t) { Request-ComPonto 'Start-TarefaPronta' @(, $t) @($t.Id) }
+function Start-TarefaPronta([hashtable]$t) { Request-Tarefa @t }
 function Invoke-ReinicioBios {
     if (Test-Cs2Aberto) { Show-Aviso 'Feche o CS2 primeiro.'; return }
     if (Show-Dialogo 'Reiniciar na BIOS?' "O PC vai reiniciar agora e abrir a BIOS. Salve seus arquivos antes.`n`nDica: tire uma foto do passo a passo com o celular." 'Reiniciar' 'Cancelar' -Cuidado) {
@@ -529,7 +599,7 @@ function Request-Passo {
     Start-Fundo 'Invoke-PassoIntegracao' $null -Vez 1 { param($r, $erro)
         if ($erro) { if ($erro -ne $script:Passo.Erro) { $script:Passo.Erro = $erro; Set-Status "Modo Jogo: $erro" 'erro' }; return }
         $v = $r[$r.Count - 1]; $script:Passo = $v; if ($v.Ram) { Set-Status ([string]$v.Ram) }
-        if (-not $v.Mudou) { return }
+        Update-Bandeja; if (-not $v.Mudou) { return }
         if ($v.Jogo) { Set-Status "$($v.Jogo): $(Format-Plural @($v.Ligados).Count 'ajuste valendo' 'ajustes valendo')." } elseif (-not @($v.Ligados).Count) { Set-Status 'Jogo fechado. Tudo voltou ao que era.' }
         Update-Pagina
     }
@@ -547,10 +617,14 @@ function Invoke-Chave($p) {
     $quer = -not $p.Ligado
     if ($p.Id -like 'mj:*') {
         $p.Conferir()
-        Request-Tarefa $p.Id 'Salvando' 'param($x) if ($x.Id -eq "mj:ativo") { Set-ModojogoAtivo $x.Ligar } else { $c = Read-ModojogoConfig; $c.RamAgendada = $x.Ligar; Save-ModojogoConfig $c }; @{ Mj = Read-ModojogoConfig }' @{ Id = $p.Id; Ligar = $quer } { param($r, $c) $script:Mj = $r[$r.Count - 1].Mj; Set-Status $(if ($c.Id -eq 'mj:ram') { 'Preferência salva.' } elseif ($script:Mj.Ativo) { 'Modo Jogo ligado. Deixe o app aberto, pode minimizar.' } else { 'Modo Jogo desligado.' }) }
+        # O Modo Jogo liga e devolve sozinho a cada partida, então o ponto é pedido uma vez, ao ligar a chave geral.
+        if ($quer -and $p.Id -eq 'mj:ativo') { Request-ComPonto 'Request-ChaveMj' @($p.Id, $quer) @($p.Id) } else { Request-ChaveMj $p.Id $quer }
         return
     }
-    # Nos programas de fundo, ligado quer dizer "abre com o Windows", então desligar é que aplica o ajuste.
+    if ($p.Id -eq 'res:inicio') {
+        if ($quer -and -not (Show-Dialogo 'Abrir com o Windows?' "O Grabe Boost vai abrir escondido na bandeja, ao lado do relógio, já com permissão de administrador e sem perguntar toda vez.`n`nPara isso ser seguro, uma cópia do app fica em $($script:Extra.inicio.Dados.Pasta), onde só administradores podem mexer. Fechar a janela também passa a mandar o app para a bandeja." 'Ligar' 'Cancelar')) { $p.Mudou(); return }
+        $p.Conferir(); Request-Inicio $quer; return
+    }
     if ($p.Id -like 'fundo:*') {
         $id = $p.Id.Substring(6); $p.Conferir()
         if ($quer -and -not (Read-Backup).Contains($id)) { $p.Ocupado = $false; Update-Pagina; Show-Aviso 'Este foi desligado por outro programa. Ligue pelo Gerenciador de Tarefas.'; return }
@@ -558,6 +632,15 @@ function Invoke-Chave($p) {
     }
     if ($quer -and $p.Id -notlike 'inicio:*') { $a = $script:Catalogo | Where-Object { $_.Id -eq $p.Id } | Select-Object -First 1; if ($a -and -not (Confirm-Ajuste $a)) { $p.Mudou(); return } }
     $p.Conferir(); Request-Mudanca $p.Id $quer
+}
+function Request-Inicio([bool]$quer) {
+    Request-Tarefa 'res:inicio' $(if ($quer) { 'Abrir com o Windows' } else { 'Não abrir mais com o Windows' }) $(if ($quer) { 'Enable-ResInicio' } else { 'Disable-ResInicio' }) $null -Hist 'acao' -Reler @('inicio') -Ctx2 $quer { param($r, $c)
+        if ($c.Ctx2) { try { $t = $script:Tela.Clone(); $t.bandeja = $true; Save-Tela $t; $script:Tela = Read-Tela } catch { } }
+        Set-Status ([string]$r[$r.Count - 1])
+    }
+}
+function Request-ChaveMj([string]$id, [bool]$quer) {
+    Request-Tarefa $id 'Salvando' 'param($x) if ($x.Id -eq "mj:ativo") { Set-ModojogoAtivo $x.Ligar } else { $c = Read-ModojogoConfig; $c.RamAgendada = $x.Ligar; Save-ModojogoConfig $c }; @{ Mj = Read-ModojogoConfig }' @{ Id = $id; Ligar = $quer } { param($r, $c) $script:Mj = $r[$r.Count - 1].Mj; Set-Status $(if ($c.Id -eq 'mj:ram') { 'Preferência salva.' } elseif ($script:Mj.Ativo) { 'Modo Jogo ligado. Deixe o app aberto, minimizado ou na bandeja.' } else { 'Modo Jogo desligado.' }) }
 }
 function Invoke-Peca($p, $botao) {
     $dois = [string]$botao.Tag -eq '2'
@@ -570,6 +653,11 @@ function Invoke-Peca($p, $botao) {
     if ($p.Tipo -eq 'chave') { Invoke-Chave $p; return }
     $tipo, $resto = $p.Id.Split([char[]]':', 2)
     switch ($tipo) {
+        'res'    { Request-Inicio $true; return }
+        'nv'     {
+            if ($dois) { Request-Extra 'nvidia' -DeNovo; $script:Extra.nvidia = @{ Estado = 'lendo' }; Update-Pagina } else { Request-Tarefa $p.Id 'Abrindo a página' 'param($u) Open-ManutNvidia $u' ([string]$script:Extra.nvidia.Dados.N.Pagina) }
+            return
+        }
         'ir'     { Show-Pagina $resto; return }
         'volta'  { if ($resto -like 'inicio:*') { Request-Mudanca $resto $true } else { Request-Mudanca $resto $false }; Update-Pagina; return }
         'jogo'   { Add-Jogo; return }
@@ -579,24 +667,24 @@ function Invoke-Peca($p, $botao) {
             if ($dois -or $u.Ignorado) { Request-Tarefa $p.Id 'Salvando' 'param($x) Set-ManutDriverIgnorado $x.Id $x.Rev $x.Ig' @{ Id = $i; Rev = [int]$rev; Ig = [bool]$dois } -Reler @('novos'); return }
             $t = "$($u.Titulo)`n`nO driver de agora é copiado antes, e um ponto de restauração é criado. A tela pode piscar.$(if ($p.Aviso) { "`n`n$($p.Aviso)" })"
             if ($u.PedeLicenca) { $t += "`n`nAo instalar, você aceita a licença do fabricante:`n$($u.Licenca)" }
-            if (Show-Dialogo 'Instalar este driver?' $t 'Instalar' 'Cancelar' -Cuidado) { Request-Tarefa $p.Id 'Instalando o driver' 'param($x) Install-ManutDriver $x.Id $x.Rev -AceitarLicenca:$x.Lic' @{ Id = $i; Rev = [int]$rev; Lic = [bool]$u.PedeLicenca } -Reler @('drivers', 'novos') }
+            if (Show-Dialogo 'Instalar este driver?' $t 'Instalar' 'Cancelar' -Cuidado) { Request-TarefaComPonto @{ Id = $p.Id; Rotulo = "Instalar $($u.Titulo)"; Codigo = 'param($x) Install-ManutDriver $x.Id $x.Rev -AceitarLicenca:$x.Lic'; Arg = @{ Id = $i; Rev = [int]$rev; Lic = [bool]$u.PedeLicenca }; Hist = 'driver'; Reler = @('drivers', 'novos') } }
             return
         }
-        'histdriver' { if (Show-Dialogo 'Voltar o driver anterior?' "$($p.Nome)`n`nA tela pode piscar, e talvez seja preciso reiniciar." 'Voltar' 'Cancelar' -Cuidado) { Request-Tarefa $p.Id 'Voltando o driver' 'param($id) Restore-ManutDriver $id' $resto -Reler @('drivers') }; return }
-        'loja'   { if (Show-Dialogo "Instalar $($p.Nome)?" "O winget baixa do fabricante. Ao instalar, você aceita a licença do programa." 'Instalar' 'Cancelar') { Request-Tarefa $p.Id "Instalando $($p.Nome)" 'param($id) Install-ManutApp $id -AceitarTermos' $resto -Reler @('programas') }; return }
+        'histdriver' { if (Show-Dialogo 'Voltar o driver anterior?' "$($p.Nome)`n`nA tela pode piscar, e talvez seja preciso reiniciar." 'Voltar' 'Cancelar' -Cuidado) { Request-Tarefa $p.Id "Voltar o driver de $($p.Nome)" 'param($id) Restore-ManutDriver $id' $resto -Hist 'driver' -Reler @('drivers') }; return }
+        'loja'   { if (Show-Dialogo "Instalar $($p.Nome)?" "O winget baixa do fabricante. Ao instalar, você aceita a licença do programa." 'Instalar' 'Cancelar') { Request-TarefaComPonto @{ Id = $p.Id; Rotulo = "Instalar $($p.Nome)"; Codigo = 'param($id) Install-ManutApp $id -AceitarTermos'; Arg = $resto; Hist = 'programa'; Reler = @('programas') } }; return }
         'prog'   {
             $x = @($script:Extra.programas.Dados | Where-Object { $_.Chave -eq $resto }) | Select-Object -First 1
             if (Show-Dialogo "Desinstalar $($p.Nome)?" 'Abre o desinstalador do próprio programa. O Grabe Boost não consegue desfazer isto.' 'Abrir desinstalador' 'Cancelar' -Cuidado) {
-                Request-Tarefa $p.Id "Desinstalar $($p.Nome)" 'param($x) $t = Start-ManutDesinstalar $x; @{ T = $t; P = $x }' $x { param($r) $v = $r[$r.Count - 1]; $script:Sobras = @{ Programa = $v.P; Previa = $null }; Set-Status $v.T }
+                Request-TarefaComPonto @{ Id = $p.Id; Rotulo = "Desinstalar $($p.Nome)"; Codigo = 'param($x) $t = Start-ManutDesinstalar $x; @{ T = $t; P = $x }'; Arg = $x; Hist = 'programa'; Depois = { param($r) $v = $r[$r.Count - 1]; $script:Sobras = @{ Programa = $v.P; Previa = $null }; Set-Status $v.T } }
             }
             return
         }
         'quar'   {
-            if (-not $dois) { Request-Tarefa $p.Id 'Devolvendo' 'param($id) Restore-ManutQuarentena $id' $resto -Reler @('quarentena') }
-            elseif (Show-Dialogo 'Apagar de vez?' "As sobras de $($p.Nome) não poderão ser recuperadas." 'Apagar' 'Cancelar' -Cuidado) { Request-Tarefa $p.Id 'Apagando' 'param($id) Remove-ManutQuarentena $id' $resto -Reler @('quarentena') }
+            if (-not $dois) { Request-Tarefa $p.Id "Devolver sobras de $($p.Nome)" -Hist 'desfazer' 'param($id) Restore-ManutQuarentena $id' $resto -Reler @('quarentena') }
+            elseif (Show-Dialogo 'Apagar de vez?' "As sobras de $($p.Nome) não poderão ser recuperadas." 'Apagar' 'Cancelar' -Cuidado) { Request-Tarefa $p.Id "Apagar sobras de $($p.Nome)" -Hist 'limpeza' 'param($id) Remove-ManutQuarentena $id' $resto -Reler @('quarentena') }
             return
         }
-        'regbk'  { if (Show-Dialogo 'Restaurar este backup?' "$($p.Nome)`n`nO que foi limpo naquele dia volta ao registro." 'Restaurar' 'Cancelar') { Request-Tarefa $p.Id 'Restaurando' 'param($f) Restore-ManutRegBackup $f' $resto }; return }
+        'regbk'  { if (Show-Dialogo 'Restaurar este backup?' "$($p.Nome)`n`nO que foi limpo naquele dia volta ao registro." 'Restaurar' 'Cancelar') { Request-Tarefa $p.Id 'Restaurar backup do registro' 'param($f) Restore-ManutRegBackup $f' $resto -Hist 'desfazer' }; return }
         'app'    {
             if ($resto -eq 'atalho') { try { $f = & "$Pasta\recursos\Criar-Atalho.ps1" -Pasta $Pasta -Sid $Sid; Set-Status "Atalho criado: $f" } catch { Show-Aviso "Não consegui criar o atalho: $($_.Exception.Message)" } }
             elseif ($resto -eq 'bleach') {
@@ -616,25 +704,27 @@ function Invoke-Secao($s, [string]$qual) {
         'bom/2'      { Set-Status 'Analisando...' 'ocupado'; Request-Dados; Request-Estados; Request-Extra 'saude' -DeNovo; Start-Fundo '1' $null { Set-Status 'Análise atualizada.' } }
         'x:cs2/2'    { Set-Status 'Conferindo...' 'ocupado'; Request-Extra 'cs2' -DeNovo; Start-Fundo '1' $null { Set-Status 'Conferido.' } }
         'bios/1'     { Invoke-ReinicioBios }
+        'nvidia/1'   { Request-Extra 'nvidia' -DeNovo; $script:Extra.nvidia = @{ Estado = 'lendo' }; Update-Pagina }
+        'historico/1' { if (Show-Dialogo 'Limpar o histórico?' 'Só a lista some. Os ajustes e o backup deles continuam como estão.' 'Limpar' 'Cancelar') { try { Clear-Historico } catch { Show-Aviso $_.Exception.Message }; Update-Pagina } }
         'novos/1'    { Request-Extra 'novos' -DeNovo; $script:Extra.novos = @{ Estado = 'lendo' }; Update-Pagina }
         'sobras/1'   {
             if (-not $script:Sobras.Previa) { Request-Tarefa 'sobras' 'Procurando sobras' 'param($p) @{ S = Get-ManutSobras $p }' $script:Sobras.Programa { param($r) $script:Sobras.Previa = $r[$r.Count - 1].S; Set-Status $script:Sobras.Previa.Texto } -Reler @('programas'); return }
             $c = @($script:Sobras.Previa.Itens | Where-Object { $script:Marcados["sobra:$($_.Caminho)"] } | ForEach-Object { $_.Caminho })
             if (-not $c.Count) { Show-Aviso 'Marque o que quer mover.'; return }
-            Request-Tarefa 'sobras' 'Movendo' 'param($x) Move-ManutSobras $x.P $x.C' @{ P = $script:Sobras.Previa; C = $c } { param($r) $script:Sobras = $null; Set-Status ([string]$r[$r.Count - 1]) } -Reler @('quarentena')
+            Request-Tarefa 'sobras' "Mover sobras de $($script:Sobras.Programa.Nome) para a quarentena" 'param($x) Move-ManutSobras $x.P $x.C' @{ P = $script:Sobras.Previa; C = $c } -Hist 'limpeza' { param($r) $script:Sobras = $null; Set-Status ([string]$r[$r.Count - 1]) } -Reler @('quarentena')
         }
         'loja/2'     {
             $n = Show-Pergunta 'Buscar um programa' 'Escreva o nome. A busca é feita no winget e não instala nada.' 'Buscar'; if (-not $n) { return }
             Request-Tarefa 'loja' 'Buscando' 'param($n) Find-ManutApp $n' $n { param($r) Set-Status 'Busca pronta.'; $t = (@($r) -join "`n").Trim()
                 $id = Show-Pergunta 'Instalar qual?' "$t`n`nPara instalar, escreva o Id exato, como aparece na segunda coluna. Você aceita a licença do programa." 'Instalar'
-                if ($id) { Request-Tarefa "loja:$id" "Instalando $id" 'param($id) Install-ManutApp $id -AceitarTermos' $id -Reler @('programas') } }
+                if ($id) { Request-TarefaComPonto @{ Id = "loja:$id"; Rotulo = "Instalar $id"; Codigo = 'param($id) Install-ManutApp $id -AceitarTermos'; Arg = $id; Hist = 'programa'; Reler = @('programas') } } }
         }
         'g:DNS/1'    { Request-Tarefa 'dns' 'Medindo os servidores de DNS' '@{ L = @(Test-ManutDnsLatencia) }' $null { param($r) $script:DnsMedido = $r[$r.Count - 1].L; Set-Status 'Medição pronta. Menor é melhor.' } }
         'g:DNS/2'    { $n = Show-Pergunta 'Usar outro DNS' "Escreva um ou mais endereços, separados por espaço. Exemplo: 1.1.1.1 1.0.0.1`n`nIsto só guarda os endereços. Depois ligue a chave DNS personalizado." 'Guardar'; if ($n) { Request-Tarefa 'dns' 'Guardando o DNS' 'param($t) [void](Set-ManutDnsPersonalizado @($t -split "[\s,;]+")); "Guardado. Agora ligue a chave DNS personalizado."' $n -Estados } }
         'feitos/1'   {
             $ids = @((Read-Backup).Keys | Where-Object { $_ -notlike 'mj-*' -or $script:Passo.Ligados -notcontains $_ }); if (-not $ids.Count) { return }
             if (Show-Dialogo 'Desfazer tudo?' 'Todas as mudanças feitas pelo Grabe Boost voltam ao valor que estava antes.' 'Desfazer tudo' 'Cancelar') {
-                Set-Status 'Desfazendo tudo...' 'ocupado'; Request-Lote $ids $false 'Desfeito. Reinicie o PC para concluir.' 'Alguns itens não voltaram'
+                Request-Lote $ids $false 'Desfeito. Reinicie o PC para concluir.' 'Alguns itens não voltaram'
             }
         }
     }
@@ -690,10 +780,10 @@ New-Arte; Update-Cs2; Update-Medicoes; $ui.minicio.IsChecked = $true
 $script:Sinc = [hashtable]::Synchronized(@{ Gpu = $null; Temp = $null; Pausa = $false; Fim = $false })
 $rsGpu = [runspacefactory]::CreateRunspace(); $rsGpu.Open(); $psGpu = [powershell]::Create(); $psGpu.Runspace = $rsGpu
 [void]$psGpu.AddScript({ param($s)
-    if (-not (Get-Command nvidia-smi -ErrorAction SilentlyContinue)) { return }
+    $smi = Join-Path ([Environment]::SystemDirectory) 'nvidia-smi.exe'; if (-not (Test-Path -LiteralPath $smi)) { return }
     while (-not $s.Fim) {
         if (-not $s.Pausa) {
-            $l = nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits | Select-Object -First 1
+            $l = & $smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits | Select-Object -First 1
             if ($l -match '(\d+)\s*,\s*(\d+)') { $s.Gpu = [int]$Matches[1]; $s.Temp = [int]$Matches[2] }
         }
         Start-Sleep -Seconds 2
@@ -702,9 +792,11 @@ $rsGpu = [runspacefactory]::CreateRunspace(); $rsGpu.Open(); $psGpu = [powershel
 
 $janela.Add_SourceInitialized({ [MB.Nativo]::Moldura((New-Object Windows.Interop.WindowInteropHelper $janela).Handle) })
 $DesenhoMax = $ui.btMax.Tag; $DesenhoRest = [Windows.Media.Geometry]::Parse('M 0.5,3.5 H 7.5 V 10.5 H 0.5 Z M 3.5,3.5 V 0.5 H 10.5 V 7.5 H 7.5')
-# Minimizado o app não mede nem desenha nada, para não gastar processador enquanto você joga.
+function Update-Pausa { $script:Sinc.Pausa = $janela.WindowState -eq 'Minimized' -or -not $janela.IsVisible }
+$janela.Add_IsVisibleChanged({ Update-Pausa })
+# Minimizado ou na bandeja, o app não mede nem desenha nada, para não gastar processador enquanto você joga.
 $janela.Add_StateChanged({
-    $script:Sinc.Pausa = $janela.WindowState -eq 'Minimized'; $cheia = $janela.WindowState -eq 'Maximized'
+    Update-Pausa; $cheia = $janela.WindowState -eq 'Maximized'
     $ui.raiz.Margin = $(if ($cheia) { 7 } else { 0 }); $ui.btMax.Tag = $(if ($cheia) { $DesenhoRest } else { $DesenhoMax })
 })
 $relFila = New-Object Windows.Threading.DispatcherTimer; $relFila.Interval = [timespan]::FromMilliseconds(100); $relFila.Add_Tick({ Step-Fila })
@@ -717,15 +809,48 @@ function Update-Uso {
 }
 $relUso.Add_Tick({ Update-Uso })
 $relPasso = New-Object Windows.Threading.DispatcherTimer; $relPasso.Interval = [timespan]::FromSeconds(4); $relPasso.Add_Tick({ Request-Passo })
+# Escondido, só o Modo Jogo roda. As leituras das páginas ficam para quando a janela aparecer.
+function Start-Motorzinho { if ($script:Rs) { return }; Start-Trabalhador; $relFila.Start(); $relPasso.Start() }
+$script:Leu = $false
 $janela.Add_ContentRendered({
-    if ($script:Rs) { return }
-    Start-Trabalhador; Request-Dados; Request-Estados; if ($ExtrasDaPagina[$script:Pag]) { foreach ($k in $ExtrasDaPagina[$script:Pag]) { Request-Extra $k } }; Request-Extra 'saude'; Request-Limpeza
-    [void][MB.Nativo]::Cpu(); $relFila.Start(); $relUso.Start(); [void]$psGpu.BeginInvoke(); $relPasso.Start()
+    if ($script:Leu) { return }; $script:Leu = $true
+    Start-Motorzinho; Request-Dados; Request-Estados; if ($ExtrasDaPagina[$script:Pag]) { foreach ($k in $ExtrasDaPagina[$script:Pag]) { Request-Extra $k } }; Request-Extra 'saude'; Request-Limpeza
+    [void][MB.Nativo]::Cpu(); $relUso.Start(); [void]$psGpu.BeginInvoke()
 })
+
+# ---------- Bandeja ----------
+$script:Icone = $null; $script:Sair = $false; $script:AvisouBandeja = $false
+function Show-Janela {
+    if (-not $janela.IsVisible) { $janela.Show() }
+    if ($janela.WindowState -eq 'Minimized') { $janela.WindowState = 'Normal' }
+    [void]$janela.Activate(); $janela.Topmost = $true; $janela.Topmost = $false   # o Windows nem sempre deixa um programa vir para a frente sozinho
+}
+function Hide-Janela {
+    $janela.Hide()
+    if ($script:Icone -and -not $script:AvisouBandeja) { $script:AvisouBandeja = $true; $script:Icone.ShowBalloonTip(5000, $NomeApp, 'Continuo aqui na bandeja. Para fechar de vez, clique com o botão direito e escolha Sair.', 'Info') }
+}
+function Get-TextoModoJogo { if (-not $script:Mj.Ativo) { return 'Modo Jogo desligado' }; if ($script:Passo.Jogo) { return "Modo Jogo valendo: $($script:Passo.Jogo)" }; return 'Modo Jogo esperando um jogo' }
+function Update-Bandeja {
+    if (-not $script:Icone) { return }
+    $t = Get-TextoModoJogo; $script:ItemEstado.Text = $t; $d = "$NomeApp`n$t"
+    if ($d.Length -gt 63) { $d = $d.Substring(0, 62) + [char]0x2026 }; if ($script:Icone.Text -ne $d) { $script:Icone.Text = $d }   # o Windows só aceita 63 letras
+}
+function New-Bandeja {
+    $script:Icone = New-Object Windows.Forms.NotifyIcon; $script:Icone.Icon = New-Object Drawing.Icon "$Pasta\recursos\GrabeBoost.ico", ([Windows.Forms.SystemInformation]::SmallIconSize)
+    $m = New-Object Windows.Forms.ContextMenuStrip
+    $abrir = $m.Items.Add('Abrir o Grabe Boost'); $abrir.Font = New-Object Drawing.Font $abrir.Font, ([Drawing.FontStyle]::Bold); $abrir.Add_Click({ Show-Janela })
+    $script:ItemEstado = $m.Items.Add('Modo Jogo'); $script:ItemEstado.Enabled = $false
+    [void]$m.Items.Add('-'); $sair = $m.Items.Add('Sair'); $sair.Add_Click({ Close-Tudo })
+    $m.Add_Opening({ Update-Bandeja }); $script:Icone.ContextMenuStrip = $m
+    $script:Icone.Add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { Show-Janela } }); $script:Icone.Add_BalloonTipClicked({ Show-Janela })
+    Update-Bandeja; $script:Icone.Visible = $true
+}
+function Close-Tudo { $script:Sair = $true; $janela.Close() }
 $script:PodeFechar = $false
 $janela.Add_Closing({ param($s, $e)
     if ($script:PodeFechar) { return }
-    if (($script:Atual -and $script:Atual.Grava) -or @($script:Fila | Where-Object { $_.Grava }).Count) { $e.Cancel = $true; Set-Status 'Espere terminar a tarefa atual antes de fechar.' 'erro'; return }
+    if ($script:Tela.bandeja -and -not $script:Sair) { $e.Cancel = $true; Hide-Janela; return }
+    if (($script:Atual -and $script:Atual.Grava) -or @($script:Fila | Where-Object { $_.Grava }).Count) { $e.Cancel = $true; $script:Sair = $false; Show-Janela; Set-Status 'Espere terminar a tarefa atual antes de fechar.' 'erro'; return }
     # O Modo Jogo devolve tudo antes de o app sair.
     if (@($script:Passo.Ligados).Count -or ($script:Atual.Passo)) {
         $e.Cancel = $true; $relPasso.Stop(); Set-Status 'Devolvendo o que o Modo Jogo mudou...' 'ocupado'
@@ -744,6 +869,23 @@ $janela.Dispatcher.Add_UnhandledException({ param($s, $e)
     if ($Captura) { $script:CodigoSaida = 1; Write-Host "ERRO NA TELA: $($x.Message) $($x.ErrorRecord.InvocationInfo.PositionMessage)" } else { Set-Status "Algo deu errado: $($x.Message)" 'erro' }
 })
 if ($Captura) { . "$Pasta\testes\Captura.ps1"; [Environment]::Exit($script:CodigoSaida) }
-[void]$janela.ShowDialog()
+# O aviso que outra abertura do app manda para esta aparecer. O usuário comum pode avisar, e mais nada.
+$aviso = $null
+if ($script:Motor.Admin) {
+    try {
+        $novo = $false; $quem = New-Object Security.AccessControl.EventWaitHandleSecurity
+        foreach ($r in @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'FullControl'), @('S-1-5-32-544', 'FullControl'), @($Sid, 'Modify, Synchronize')) { $quem.AddAccessRule((New-Object Security.AccessControl.EventWaitHandleAccessRule (New-Object Security.Principal.SecurityIdentifier $r[0]), $r[1], 'Allow')) }
+        $aviso = [Threading.EventWaitHandle]::new($false, 'AutoReset', $NomeAviso, [ref]$novo, $quem)
+    } catch { $aviso = $null }
+}
+$relAbrir = New-Object Windows.Threading.DispatcherTimer; $relAbrir.Interval = [timespan]::FromMilliseconds(400); $relAbrir.Add_Tick({ if ($aviso -and $aviso.WaitOne(0)) { Show-Janela } })
+$relAbrir.Start()
+try { New-Bandeja } catch { $script:Icone = $null }
+# Sem ícone na bandeja não haveria como voltar: nesse caso a janela aparece, e fechar fecha mesmo.
+if (-not $script:Icone) { $script:Tela.bandeja = $false; $Escondido = $false }
+$janela.Add_Closed({ $janela.Dispatcher.InvokeShutdown() })
+if ($Escondido) { [void](New-Object Windows.Interop.WindowInteropHelper $janela).EnsureHandle(); $script:Sinc.Pausa = $true; Start-Motorzinho } else { $janela.Show() }
+[Windows.Threading.Dispatcher]::Run()
+if ($script:Icone) { $script:Icone.Visible = $false; $script:Icone.Dispose() }
 $relFila.Stop(); $relUso.Stop(); $relPasso.Stop(); $script:Sinc.Fim = $true
 [Environment]::Exit(0)

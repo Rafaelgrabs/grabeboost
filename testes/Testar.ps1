@@ -16,6 +16,8 @@ try {
     $textoVideo = "`"video.cfg`"`n{`n`t`"setting.videocfg_fsr_detail`"`t`t`"2`"`n`t`"setting.msaa_samples`"`t`t`"0`"`n`t`"setting.r_low_latency`"`t`t`"2`"`n}`n"
     [IO.File]::WriteAllText($video, $textoVideo); $script:Motor.VideoCs2 = $video
 
+    $script:Motor.Pc = [pscustomobject]@{ Build = '26100'; Notebook = $false; Cpu = 'AMD Ryzen 5 5600'; Gpu = 'NVIDIA GeForce RTX 4060' }
+
     # Valores de partida variados: uns existem, outros não
     Write-Reg 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 'DWord' '1'
     Write-Reg 'HKCU:\Control Panel\Mouse' 'MouseSpeed' 'String' '1'
@@ -110,6 +112,35 @@ try {
     Confirm-Que 'limpeza: junção na raiz é ignorada' (@(Get-ArquivosLimpeza "$lixo\atalho" 2).Count -eq 0)
     [IO.Directory]::Delete("$lixo\atalho")
     }
+
+    # ----- Ponto de restauração obrigatório -----
+    $script:Pts = @(); $script:Desl = $false; $script:Fez = 0; $gr = Find-Ajuste 'gravacao'; $f0 = Get-Foto
+    function Get-ManutPontos { return $script:Pts }
+    function Test-ManutProtecaoDesligada { return $script:Desl }
+    function New-ManutPontoRestauracao([string]$Nome) { if ($script:Desl) { throw 'proteção desligada' }; $script:Fez++; $script:Pts = @([pscustomobject]@{ Numero = 9; Nome = $Nome; Data = (Get-Date) }) }
+    $script:Motor.ExigePonto = $true; $erro = ''; try { Enable-Ajuste $gr } catch { $erro = $_.Exception.Message }
+    Confirm-Que 'sem ponto, nada é mudado' ($erro -match 'ponto de restauração' -and (Get-Foto) -eq $f0 -and (Read-Backup).Count -eq 0)
+    $script:Desl = $true; $r = Confirm-PontoSessao; Confirm-Que 'proteção desligada é dita' (-not $r.Ok -and $r.Desligada)
+    $script:Desl = $false; $script:Pts = @([pscustomobject]@{ Numero = 1; Nome = 'velho'; Data = (Get-Date).AddHours(-30) }); $r = Confirm-PontoSessao; Confirm-Que 'ponto velho não vale: cria outro' ($r.Ok -and $r.Criado -and $script:Fez -eq 1)
+    $r = Confirm-PontoSessao; Confirm-Que 'ponto de hoje vale, sem criar outro' ($r.Ok -and -not $r.Criado -and $script:Fez -eq 1)
+    Enable-Ajuste $gr; Confirm-Que 'com ponto, aplica' ((Get-EstadoAjuste $gr) -eq 'ligado')
+    $script:Motor.PontoAte = (Get-Date).AddMinutes(-1); Disable-Ajuste $gr; Confirm-Que 'desfazer nunca depende do ponto' ((Get-Foto) -eq $f0)
+    $script:Motor.ExigePonto = $false
+
+    # ----- Histórico -----
+    Clear-Historico; Enable-Ajuste $gr; Disable-Ajuste $gr; try { Disable-Ajuste $gr } catch { }
+    $h = @(Read-Historico); Confirm-Que 'histórico: ligar, desfazer e falha, o mais novo primeiro' ($h.Count -eq 3 -and -not $h[0].Ok -and $h[0].Detalhe -match 'backup' -and $h[1].Tipo -eq 'desfazer' -and $h[2].Tipo -eq 'ligar' -and $h[2].Nome -eq $gr.Nome)
+    $arq = Get-ArquivoHistorico; $velha = '{"data":"' + (Get-Date).AddDays(-31).ToString('s') + '","tipo":"acao","nome":"velha","ok":true,"detalhe":""}'
+    [IO.File]::WriteAllText($arq, "$velha`nlixo`n" + [IO.File]::ReadAllText($arq)); Confirm-Que 'histórico: linha velha ou estragada não aparece' (@(Read-Historico).Count -eq 3)
+    Add-Historico 'acao' 'ação "com" aspas'; $h = @(Read-Historico); Confirm-Que 'histórico: guarda só 30 dias' ($h.Count -eq 4 -and $h[0].Nome -eq 'ação "com" aspas' -and -not ([IO.File]::ReadAllText($arq) -match 'velha|lixo'))
+    $trava = [IO.File]::Open($arq, 'Open', 'Read', 'None'); Enable-Ajuste $gr; $foi = (Get-EstadoAjuste $gr) -eq 'ligado'; Disable-Ajuste $gr; $trava.Close(); Confirm-Que 'histórico travado não impede ligar nem desfazer' ($foi -and (Get-Foto) -eq $f0)
+
+    # ----- Outro otimizador -----
+    function Test-PastaTogs { return $false }
+    $guarda = $script:Motor.Falso['Plano|esquema|ativo']; Confirm-Que 'sem sinal do TogsBoost' (-not (Get-SinalTogs).Mexeu)
+    Write-Reg 'HKLM:\SOFTWARE\TogsBoost\Antes\x' 'v' 'String' '1'; $script:Motor.Falso['Plano|esquema|ativo'] = $script:PlanoTogs; $f1 = Get-Foto; $s = Get-SinalTogs
+    Confirm-Que 'TogsBoost: chave e plano reconhecidos, sem mexer em nada' ($s.Mexeu -and $s.Plano -and -not $s.Instalado -and (Get-Foto) -eq $f1)
+    Confirm-Que 'modo de energia não é oferecido num plano de desempenho' ((Get-EstadoAjuste (Find-Ajuste 'modoenergia')) -eq 'indisponivel'); $script:Motor.Falso['Plano|esquema|ativo'] = $guarda
 
     $v = ConvertFrom-Vprof '[VProf] FPS: Avg=251.3, P1=98.2'
     Confirm-Que 'medição: lê média e P1' ($v.Media -eq 251.3 -and $v.P1 -eq 98.2)
