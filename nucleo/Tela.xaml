@@ -1,0 +1,375 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Grabe Boost" Width="1300" Height="880" MinWidth="980" MinHeight="620"
+        WindowStartupLocation="CenterScreen" Background="#11161B" Foreground="#F3F6F8"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14.5" UseLayoutRounding="True" SnapsToDevicePixels="True">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="34" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <!-- Paleta: mude aqui e o app inteiro acompanha. Coral = agir, petróleo = topo da página, menta = ligado, âmbar = atenção. -->
+    <SolidColorBrush x:Key="Fundo" Color="#11161B"/>
+    <SolidColorBrush x:Key="Lateral" Color="#0B0F13"/>
+    <SolidColorBrush x:Key="Painel" Color="#1A2128"/>
+    <SolidColorBrush x:Key="PainelForte" Color="#222B33"/>
+    <SolidColorBrush x:Key="Petroleo" Color="#143640"/>
+    <SolidColorBrush x:Key="Coral" Color="#FF5A3C"/>
+    <SolidColorBrush x:Key="Tinta" Color="#1A0904"/>
+    <SolidColorBrush x:Key="Menta" Color="#4FE0B8"/>
+    <SolidColorBrush x:Key="Ambar" Color="#FFC95C"/>
+    <SolidColorBrush x:Key="Gelo" Color="#8FD6E4"/>
+    <SolidColorBrush x:Key="Linha" Color="#5D7180"/>
+    <SolidColorBrush x:Key="Texto" Color="#F3F6F8"/>
+    <SolidColorBrush x:Key="Fraco" Color="#A9B9C5"/>
+    <FontFamily x:Key="Display">Bahnschrift, Segoe UI Variable Display, Segoe UI</FontFamily>
+
+    <Style x:Key="Nota" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Fraco}"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="21"/>
+      <Setter Property="MaxWidth" Value="760"/><Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <Style x:Key="Titulo2" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource Display}"/><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
+    <!-- Botão comum: contorno. O coral herda dele. -->
+    <Style x:Key="Botao" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource Texto}"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="{StaticResource Linha}"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="17,0"/><Setter Property="MinHeight" Value="42"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid>
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9"/>
+            <Border x:Name="luz" Background="{TemplateBinding Foreground}" Opacity="0" CornerRadius="9"/>
+            <Border x:Name="foco" BorderBrush="#FFFFFF" BorderThickness="2" CornerRadius="12" Margin="-3" Opacity="0"/>
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="luz" Property="Opacity" Value="0.12"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="luz" Property="Opacity" Value="0.04"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="foco" Property="Opacity" Value="1"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style x:Key="BotaoForte" TargetType="Button" BasedOn="{StaticResource Botao}">
+      <Setter Property="Background" Value="{StaticResource Coral}"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="{StaticResource Tinta}"/><Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style x:Key="BotaoJanela" TargetType="Button">
+      <Setter Property="Width" Value="46"/><Setter Property="Height" Value="34"/><Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="b" Background="Transparent"><Path x:Name="p" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stroke="{StaticResource Fraco}" StrokeThickness="1.2" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#2B353F"/><Setter TargetName="p" Property="Stroke" Value="#FFFFFF"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="#2B353F"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+
+    <!-- Item do menu: Tag = desenho do ícone -->
+    <Style x:Key="Menu" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#D3DDE4"/><Setter Property="GroupName" Value="menu"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Height" Value="37"/><Setter Property="Margin" Value="0,1"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Grid>
+            <Border x:Name="b" CornerRadius="8" Background="Transparent"/>
+            <Border x:Name="foco" CornerRadius="8" BorderThickness="2" BorderBrush="#FFFFFF" Opacity="0"/>
+            <StackPanel Orientation="Horizontal" Margin="10,0">
+              <Viewbox Width="19" Height="19" VerticalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stroke="{TemplateBinding Foreground}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox>
+              <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#1A2128"/></Trigger>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Coral}"/><Setter Property="Foreground" Value="{StaticResource Tinta}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="foco" Property="Opacity" Value="1"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+
+    <!-- Filtro da página Tweaks -->
+    <Style x:Key="Filtro" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource Texto}"/><Setter Property="GroupName" Value="filtro"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Height" Value="42"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="b" CornerRadius="9" Background="Transparent" BorderBrush="{StaticResource Linha}" BorderThickness="1" Padding="14,0"><ContentPresenter VerticalAlignment="Center"/></Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#222B33"/></Trigger>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#F3F6F8"/><Setter Property="Foreground" Value="#11161B"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Coral}"/><Setter TargetName="b" Property="BorderThickness" Value="2"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+
+    <!-- Chave: menta só depois que o motor releu o valor. Enquanto confere, a bolinha fica âmbar no meio. -->
+    <Style x:Key="Chave" TargetType="ToggleButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Grid Width="52" Height="42" Background="Transparent">
+            <Border x:Name="t" Height="30" CornerRadius="15" Background="#465562"/>
+            <Border x:Name="foco" Height="36" Margin="-3,0" CornerRadius="18" BorderThickness="2" BorderBrush="#FFFFFF" Opacity="0"/>
+            <Ellipse x:Name="p" Width="22" Height="22" Fill="#F3F6F8" HorizontalAlignment="Left" Margin="4,0,0,0"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="t" Property="Background" Value="{StaticResource Menta}"/><Setter TargetName="p" Property="Fill" Value="#0B1F1A"/><Setter TargetName="p" Property="Margin" Value="26,0,0,0"/></Trigger>
+            <DataTrigger Binding="{Binding Ocupado}" Value="True"><Setter TargetName="t" Property="Background" Value="#465562"/><Setter TargetName="p" Property="Fill" Value="{StaticResource Ambar}"/><Setter TargetName="p" Property="Margin" Value="15,0,0,0"/></DataTrigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="foco" Property="Opacity" Value="1"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <!-- Caixa de marcar: usada onde a escolha ainda não aplicou nada (Limpeza) -->
+    <Style x:Key="Marcar" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Grid Width="42" Height="42" Background="Transparent">
+            <Border x:Name="b" Width="26" Height="26" CornerRadius="6" BorderBrush="{StaticResource Linha}" BorderThickness="2" Background="Transparent"/>
+            <Path x:Name="v" Data="M 0,5 L 4.5,9.5 L 13,0" Stroke="{StaticResource Tinta}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Coral}"/><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Coral}"/><Setter TargetName="v" Property="Opacity" Value="1"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#FFFFFF"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="12"/><Setter Property="MinWidth" Value="12"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+          <Track x:Name="PART_Track" IsDirectionReversed="True">
+            <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+            <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+            <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="g" Background="#465562" CornerRadius="4" Margin="2,2"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="g" Property="Background" Value="#7F94A3"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+          </Track>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#0B0F13"/><Setter Property="Foreground" Value="{StaticResource Texto}"/><Setter Property="CaretBrush" Value="{StaticResource Texto}"/><Setter Property="Padding" Value="12,0"/><Setter Property="Height" Value="42"/><Setter Property="FontSize" Value="15"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="TextBox"><Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{StaticResource Linha}" BorderThickness="1" CornerRadius="9"><ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/></Border>
+          <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Coral}"/></Trigger></ControlTemplate.Triggers></ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="#222B33"/><Setter Property="Foreground" Value="#F3F6F8"/><Setter Property="BorderBrush" Value="#5D7180"/><Setter Property="Padding" Value="10,7"/>
+    </Style>
+
+    <!-- Uma linha de qualquer página. O campo Tipo decide o controle: chave, marcar, acao ou leitura. -->
+    <DataTemplate x:Key="ModeloPeca">
+      <Border Background="{StaticResource Painel}" CornerRadius="10" Padding="16,10" MinHeight="64">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Grid x:Name="marca" Width="26" Height="26" Margin="0,0,14,0" VerticalAlignment="Center" Visibility="Collapsed">
+            <Ellipse x:Name="bola" Fill="{StaticResource Menta}"/>
+            <Path x:Name="sinal" Data="M 7.5,13.5 L 11.5,17.5 L 18.5,9.5" Stroke="#11161B" StrokeThickness="2.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+          </Grid>
+          <Image x:Name="img" Source="{Binding Imagem}" Width="26" Height="26" Margin="0,0,14,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,2,12,2">
+            <TextBlock TextWrapping="Wrap"><Run Text="{Binding Nome, Mode=OneWay}" FontSize="15" FontWeight="SemiBold"/><Run Text="{Binding Selo, Mode=OneWay}" Foreground="{Binding SeloCor}" FontSize="12.5" FontWeight="SemiBold"/></TextBlock>
+            <TextBlock x:Name="tx" Text="{Binding Texto}" Foreground="{StaticResource Fraco}" TextWrapping="Wrap" FontSize="13.5" LineHeight="19" Margin="0,2,0,0"/>
+            <TextBlock x:Name="av" Text="{Binding Aviso}" Foreground="{StaticResource Ambar}" TextWrapping="Wrap" FontSize="13.5" LineHeight="19" Margin="0,3,0,0"/>
+            <Border x:Name="ex" Background="{StaticResource Lateral}" CornerRadius="8" Padding="12,8" Margin="0,8,0,4" HorizontalAlignment="Left"><TextBlock Text="{Binding Extra}" TextWrapping="Wrap" LineHeight="21" FontSize="13.5"/></Border>
+          </StackPanel>
+          <TextBlock Grid.Column="2" Text="{Binding Valor}" Foreground="{Binding ValorCor}" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Right" MaxWidth="150" VerticalAlignment="Center"/>
+          <ToggleButton x:Name="ch" Grid.Column="3" Style="{StaticResource Chave}" IsChecked="{Binding Ligado, Mode=OneWay}" IsEnabled="{Binding Pode}" AutomationProperties.Name="{Binding Nome}" Margin="12,0,0,0" Visibility="Collapsed"/>
+          <CheckBox x:Name="cx" Grid.Column="3" Style="{StaticResource Marcar}" IsChecked="{Binding Ligado, Mode=TwoWay}" AutomationProperties.Name="{Binding Nome}" Margin="8,0,-8,0" Visibility="Collapsed"/>
+          <Button x:Name="bt" Grid.Column="3" Style="{StaticResource Botao}" Content="{Binding Acao}" IsEnabled="{Binding Pode}" VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Collapsed" Tag="1"/>
+          <Button x:Name="b2" Grid.Column="4" Style="{StaticResource Botao}" Content="{Binding Acao2}" IsEnabled="{Binding Pode}" VerticalAlignment="Center" Margin="8,0,0,0" Tag="2"/>
+        </Grid>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Tipo}" Value="chave"><Setter TargetName="ch" Property="Visibility" Value="Visible"/></DataTrigger>
+        <DataTrigger Binding="{Binding Tipo}" Value="marcar"><Setter TargetName="cx" Property="Visibility" Value="Visible"/></DataTrigger>
+        <DataTrigger Binding="{Binding Tipo}" Value="acao"><Setter TargetName="bt" Property="Visibility" Value="Visible"/></DataTrigger>
+        <DataTrigger Binding="{Binding Acao2}" Value=""><Setter TargetName="b2" Property="Visibility" Value="Collapsed"/></DataTrigger>
+        <DataTrigger Binding="{Binding Imagem}" Value="{x:Null}"><Setter TargetName="img" Property="Visibility" Value="Collapsed"/></DataTrigger>
+        <DataTrigger Binding="{Binding Texto}" Value=""><Setter TargetName="tx" Property="Visibility" Value="Collapsed"/></DataTrigger>
+        <DataTrigger Binding="{Binding Aviso}" Value=""><Setter TargetName="av" Property="Visibility" Value="Collapsed"/></DataTrigger>
+        <DataTrigger Binding="{Binding Extra}" Value=""><Setter TargetName="ex" Property="Visibility" Value="Collapsed"/></DataTrigger>
+        <DataTrigger Binding="{Binding Marca}" Value="ok"><Setter TargetName="marca" Property="Visibility" Value="Visible"/></DataTrigger>
+        <DataTrigger Binding="{Binding Marca}" Value="alerta"><Setter TargetName="marca" Property="Visibility" Value="Visible"/><Setter TargetName="bola" Property="Fill" Value="{StaticResource Ambar}"/><Setter TargetName="sinal" Property="Data" Value="M 13,7 L 13,14 M 13,18.6 L 13.01,18.6"/></DataTrigger>
+        <DataTrigger Binding="{Binding Marca}" Value="info"><Setter TargetName="marca" Property="Visibility" Value="Visible"/><Setter TargetName="bola" Property="Fill" Value="{StaticResource Gelo}"/><Setter TargetName="sinal" Property="Data" Value="M 13,12 L 13,19 M 13,7.6 L 13.01,7.6"/></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="ModeloSecao">
+      <StackPanel Margin="0,0,0,28">
+        <Grid Margin="0,0,0,10">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+            <TextBlock Text="{Binding Nome}" Style="{StaticResource Titulo2}"/>
+            <TextBlock x:Name="nt" Text="{Binding Nota}" Style="{StaticResource Nota}" Margin="0,2,0,0"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="b2" Style="{StaticResource Botao}" Content="{Binding Acao2}" Tag="2" Margin="0,0,10,0"/>
+            <Button x:Name="b1" Style="{StaticResource BotaoForte}" Content="{Binding Acao}" IsEnabled="{Binding Pode}" Tag="1"/>
+          </StackPanel>
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Itens}" ItemTemplate="{StaticResource ModeloPeca}" ItemsPanel="{DynamicResource PainelGrade}" Focusable="False"/>
+      </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Nota}" Value=""><Setter TargetName="nt" Property="Visibility" Value="Collapsed"/></DataTrigger>
+        <DataTrigger Binding="{Binding Acao}" Value=""><Setter TargetName="b1" Property="Visibility" Value="Collapsed"/></DataTrigger>
+        <DataTrigger Binding="{Binding Acao2}" Value=""><Setter TargetName="b2" Property="Visibility" Value="Collapsed"/></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- Uma medição: duas barras na mesma escala, com o número escrito ao lado -->
+    <DataTemplate x:Key="ModeloMedicao">
+      <Grid Margin="0,0,0,16">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{Binding Nome}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Texto}" Foreground="{StaticResource Fraco}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"/></StackPanel>
+        <StackPanel Grid.Column="1">
+          <StackPanel Orientation="Horizontal" Height="24"><TextBlock Text="Média" Width="60" Foreground="{StaticResource Fraco}" FontSize="13" VerticalAlignment="Center"/><Border Width="{Binding A}" Height="14" Background="{StaticResource Coral}"/><TextBlock Text="{Binding TextoA}" Margin="10,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
+          <StackPanel Orientation="Horizontal" Height="24"><TextBlock Text="1% low" Width="60" Foreground="{StaticResource Fraco}" FontSize="13" VerticalAlignment="Center"/><Border Width="{Binding B}" Height="14" Background="{StaticResource Gelo}"/><TextBlock Text="{Binding TextoB}" Margin="10,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="ModeloMedidor">
+      <Grid Margin="0,0,28,0" ToolTip="{Binding Dica}">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <TextBlock Grid.ColumnSpan="2" Text="{Binding Nome}" Foreground="#B9D8DF"/>
+        <TextBlock Grid.Row="1" Text="{Binding Valor}" FontFamily="{StaticResource Display}" FontSize="34" FontWeight="SemiBold"/>
+        <Viewbox Grid.Row="1" Grid.Column="1" Stretch="Fill" Height="36" Margin="14,0,0,0"><Canvas Width="120" Height="36"><Polyline Points="{Binding Pontos}" Stroke="{StaticResource Gelo}" StrokeThickness="1.6" StrokeLineJoin="Round"/></Canvas></Viewbox>
+      </Grid>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid x:Name="raiz" Background="{StaticResource Fundo}" TextElement.Foreground="{StaticResource Texto}">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition/></Grid.ColumnDefinitions>
+
+    <!-- Menu: as entradas são criadas a partir de nucleo\Paginas.ps1 -->
+    <Border Background="{StaticResource Lateral}">
+      <DockPanel Margin="14,18,14,14">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,2,0,16">
+          <Border Width="38" Height="38" CornerRadius="9" Background="{StaticResource Coral}"><Path Data="M 9,20 L 19,10 L 29,20 M 9,29 L 19,19 L 29,29" Stroke="{StaticResource Tinta}" StrokeThickness="4.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Border>
+          <TextBlock x:Name="txtMarca" Text="Grabe Boost" FontFamily="{StaticResource Display}" FontSize="22" FontWeight="Bold" Margin="12,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="10,12,0,0">
+          <StackPanel Orientation="Horizontal"><Ellipse x:Name="luzCs2" Width="9" Height="9" Fill="{StaticResource Linha}" Margin="0,0,9,0" VerticalAlignment="Center"/><TextBlock x:Name="txtLuzCs2" Text="CS2 fechado" FontWeight="SemiBold"/></StackPanel>
+          <TextBlock x:Name="txtModo" Foreground="{StaticResource Fraco}" FontSize="13" Margin="0,3,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="menu"/></ScrollViewer>
+      </DockPanel>
+    </Border>
+
+    <DockPanel Grid.Column="1">
+      <Border DockPanel.Dock="Top" Height="34" Background="{StaticResource Lateral}">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="btMin" Style="{StaticResource BotaoJanela}" Tag="M 0,5 L 10,5" AutomationProperties.Name="Minimizar"/>
+          <Button x:Name="btMax" Style="{StaticResource BotaoJanela}" Tag="M 0.5,0.5 H 10.5 V 10.5 H 0.5 Z" AutomationProperties.Name="Maximizar"/>
+          <Button x:Name="btFechar" Style="{StaticResource BotaoJanela}" Tag="M 0,0 L 10,10 M 10,0 L 0,10" AutomationProperties.Name="Fechar"/>
+        </StackPanel>
+      </Border>
+
+      <ScrollViewer x:Name="rolagem" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel x:Name="pagina">
+
+          <!-- Topo do Início -->
+          <StackPanel x:Name="topoInicio">
+            <Border Background="{StaticResource Coral}" Padding="36,20,20,20" TextElement.Foreground="{StaticResource Tinta}">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                  <TextBlock x:Name="txtResumo" Text="Lendo o seu PC" FontFamily="{StaticResource Display}" FontSize="42" FontWeight="Bold" LineHeight="45" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"/>
+                  <TextBlock x:Name="txtResumoSub" Text="Isso leva alguns segundos." FontSize="17" TextWrapping="Wrap" Margin="0,12,0,18" MaxWidth="520" HorizontalAlignment="Left"/>
+                  <WrapPanel>
+                    <Button x:Name="btRecomendados" Style="{StaticResource Botao}" Background="{StaticResource Tinta}" Foreground="#FFFFFF" BorderThickness="0" FontSize="16" MinHeight="50" Padding="26,0" Margin="0,0,10,8" Content="Otimizar agora"/>
+                    <Button x:Name="btIrAnalise" Style="{StaticResource Botao}" Foreground="{StaticResource Tinta}" BorderBrush="{StaticResource Tinta}" BorderThickness="2" FontSize="16" MinHeight="50" Padding="22,0" Margin="0,0,0,8" Content="Ver a análise"/>
+                  </WrapPanel>
+                </StackPanel>
+                <Viewbox Grid.Column="1" Width="390" IsHitTestVisible="False"><Canvas x:Name="arte" Width="420" Height="300"/></Viewbox>
+              </Grid>
+            </Border>
+            <Border Background="{StaticResource Petroleo}" Padding="36,16,8,16">
+              <ItemsControl x:Name="lstMedidores" ItemTemplate="{StaticResource ModeloMedidor}" Focusable="False"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+            </Border>
+          </StackPanel>
+
+          <!-- Topo das outras páginas -->
+          <Border x:Name="topoPagina" Background="{StaticResource Petroleo}" Padding="36,24,36,24" Visibility="Collapsed">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <StackPanel Margin="0,0,40,0">
+                <TextBlock x:Name="txtTitulo" FontFamily="{StaticResource Display}" FontSize="36" FontWeight="Bold"/>
+                <TextBlock x:Name="txtDescricao" Foreground="#CFE4E9" FontSize="15.5" LineHeight="22" TextWrapping="Wrap" MaxWidth="620" HorizontalAlignment="Left" Margin="0,5,0,0"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
+                <TextBlock x:Name="txtNumero" FontFamily="{StaticResource Display}" FontSize="36" FontWeight="SemiBold"/>
+                <TextBlock x:Name="txtNumeroSub" Foreground="#CFE4E9"/>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <StackPanel Margin="36,24,24,30">
+            <WrapPanel x:Name="filtros" Visibility="Collapsed" Margin="0,0,0,14">
+              <TextBlock Text="Buscar" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,8"/>
+              <TextBox x:Name="cxBusca" Width="250" Margin="0,0,14,8" AutomationProperties.Name="Buscar ajuste"/>
+              <RadioButton x:Name="fTodos" Style="{StaticResource Filtro}" Content="Todos" IsChecked="True"/>
+              <RadioButton x:Name="fRecomendados" Style="{StaticResource Filtro}" Content="Recomendados"/>
+              <RadioButton x:Name="fLigados" Style="{StaticResource Filtro}" Content="Ligados"/>
+              <RadioButton x:Name="fAtencao" Style="{StaticResource Filtro}" Content="Atenção"/>
+              <RadioButton x:Name="fArriscados" Style="{StaticResource Filtro}" Content="Arriscados"/>
+            </WrapPanel>
+            <TextBlock x:Name="txtVazio" Foreground="{StaticResource Fraco}" FontSize="16" TextWrapping="Wrap" Margin="0,6,0,30" Visibility="Collapsed"/>
+            <ItemsControl x:Name="lstSecoes" ItemTemplate="{StaticResource ModeloSecao}" Focusable="False"/>
+
+            <!-- Só na página CS2 -->
+            <StackPanel x:Name="medir" Visibility="Collapsed" Margin="0,0,12,0">
+              <TextBlock Text="Medir antes e depois" Style="{StaticResource Titulo2}"/>
+              <TextBlock Style="{StaticResource Nota}" Margin="0,2,0,12" Text="Assine o mapa CS2 FPS BENCHMARK na Oficina Steam, rode até o fim e copie do console a linha que começa com [VProf] FPS. Rode 3 vezes por configuração: diferenças abaixo de 3% costumam ser ruído."/>
+              <Border Background="{StaticResource Painel}" CornerRadius="10" Padding="18">
+                <StackPanel>
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,10,0"><TextBlock Text="Nome do teste" Foreground="{StaticResource Fraco}" FontSize="13" Margin="0,0,0,5"/><TextBox x:Name="cxRotulo" Text="Antes" AutomationProperties.Name="Nome do teste"/></StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="Linha do console, por exemplo: [VProf] FPS: Avg=251.3, P1=98.2" Foreground="{StaticResource Fraco}" FontSize="13" Margin="0,0,0,5" TextTrimming="CharacterEllipsis"/><TextBox x:Name="cxVprof" AutomationProperties.Name="Linha do console"/></StackPanel>
+                    <Button x:Name="btMedir" Grid.Column="2" Style="{StaticResource BotaoForte}" Content="Salvar" VerticalAlignment="Bottom"/>
+                  </Grid>
+                  <TextBlock x:Name="txtSemMedicao" Margin="0,14,0,0" Foreground="{StaticResource Fraco}" Text="Nenhuma medição ainda. A primeira vira a base de comparação."/>
+                  <ItemsControl x:Name="lstMedicoes" ItemTemplate="{StaticResource ModeloMedicao}" Margin="0,20,0,0" Focusable="False" Visibility="Collapsed"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+
+    <!-- Aviso rápido -->
+    <Border x:Name="aviso" Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,22" CornerRadius="10" Background="#F3F6F8" Padding="18,12" Visibility="Collapsed" MaxWidth="640" IsHitTestVisible="False" TextElement.Foreground="#11161B">
+      <StackPanel Orientation="Horizontal">
+        <Path x:Name="giro" Width="16" Height="16" Data="M 8,1.5 A 6.5,6.5 0 1 1 1.5,8" Stroke="#C9381C" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5" Margin="0,0,11,0" VerticalAlignment="Center"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
+        <Path x:Name="avisoIcone" Data="M 1,7 L 6,12 L 15,2" Stroke="#0B6B52" StrokeThickness="2.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="0,0,11,0" VerticalAlignment="Center"/>
+        <TextBlock x:Name="txtStatus" TextWrapping="Wrap" MaxWidth="560" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </StackPanel>
+    </Border>
+
+    <!-- Caixa de diálogo -->
+    <Grid x:Name="camada" Grid.ColumnSpan="2" Background="#CC05080B" Visibility="Collapsed">
+      <Border Width="510" VerticalAlignment="Center" HorizontalAlignment="Center" CornerRadius="14" Background="{StaticResource PainelForte}" Padding="28,26">
+        <StackPanel>
+          <TextBlock x:Name="dlgTitulo" FontFamily="{StaticResource Display}" FontSize="25" FontWeight="Bold" TextWrapping="Wrap"/>
+          <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0" Focusable="False"><TextBlock x:Name="dlgTexto" Foreground="#D3DDE4" TextWrapping="Wrap" LineHeight="23"/></ScrollViewer>
+          <TextBox x:Name="dlgCampo" Margin="0,14,0,0" Visibility="Collapsed" AutomationProperties.Name="Resposta"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+            <Button x:Name="dlgNao" Style="{StaticResource Botao}" Content="Cancelar" Margin="0,0,10,0"/>
+            <Button x:Name="dlgSim" Style="{StaticResource BotaoForte}" Content="Aplicar"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
