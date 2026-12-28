@@ -551,7 +551,7 @@ function Get-TwAjustes {
         New-TwReg "$pol\WindowsUpdate" 'ActiveHoursEnd' 4) @{ Curto = 'Reinício do Update'; Selo = 'funciona' }
     New-Tw 'global-timer-resolution' 'E916' 'Permitir temporizador preciso global' 'Volta ao comportamento antigo, em que um programa podia acelerar o relógio do sistema inteiro. Sozinho não faz nada: precisa de um programa pedindo 0,5 ms. Gasta mais energia.' @(
         New-TwReg "$ctl\Session Manager\kernel" 'GlobalTimerResolutionRequests' 1 0) @{ Curto = 'Temporizador global'; Selo = 'testar'; Risco = 'atencao'; Reinicio = $true; Requisitos = $win11 }
-    New-Tw 'input-queue-size' 'E962' 'Reduzir a fila do mouse e do teclado' 'Diminui de 100 para 50 os eventos que o Windows guarda. Não achei medição que mostre menos atraso.' @(
+    New-Tw 'input-queue-size' 'E962' 'Reduzir a fila do mouse e do teclado' 'Diminui de 100 para 50 os eventos que o Windows guarda. Nenhuma medição pública mostra menos atraso.' @(
         New-TwReg "$svc\mouclass\Parameters" 'MouseDataQueueSize' 50 100
         New-TwReg "$svc\kbdclass\Parameters" 'KeyboardDataQueueSize' 50 100) @{ Curto = 'Fila de entrada'; Selo = 'testar'; Risco = 'arriscado'; Reinicio = $true
         Avisos = { param($pc) 'Em mouses de 2000 a 8000 Hz a fila menor pode encher e perder movimentos. Não use nesse caso.' } }
@@ -561,7 +561,7 @@ function Get-TwAjustes {
 
     # ----- Processador, energia, memória e sistema -----
     $script:TwGrupo = 'Processador, energia e sistema'
-    New-Tw 'ultimate-performance-plan' 'EC4A' 'Plano Desempenho Máximo' 'Cria e ativa o plano que quase não deixa o processador descansar. Os testes que achei mostram pouca ou nenhuma diferença em jogos, com mais consumo.' @(
+    New-Tw 'ultimate-performance-plan' 'EC4A' 'Plano Desempenho Máximo' 'Cria e ativa o plano que quase não deixa o processador descansar. Os testes públicos mostram pouca ou nenhuma diferença em jogos, com mais consumo.' @(
         New-TwFunc 'plano' 'desempenho-maximo' 'criado' $script:TwLerPlano $script:TwGravarPlano
         @{ T = 'Plano'; P = 'esquema'; N = 'ativo'; V = $script:TwPlanoMaximo }) @{ Selo = 'testar'; Risco = 'atencao'
         Avisos = { param($pc)
@@ -580,7 +580,7 @@ function Get-TwAjustes {
     New-Tw 'disable-cpu-turbo' 'E9CA' 'Desligar o turbo do processador' 'Limita o processador à frequência base. Esfria e silencia o PC, mas derruba o FPS.' @(
         @{ T = 'Energia'; P = $cpu; N = 'be337238-0d82-4146-a960-4f3749d470c7'; V = 0 }) @{ Curto = 'Turbo'; Risco = 'arriscado'
         Avisos = { param($pc) 'Reduz bastante o desempenho em jogos limitados pelo processador, como o CS2. Só faz sentido contra calor excessivo.' } }
-    New-Tw 'disable-dynamic-ticking' 'E916' 'Desligar o relógio dinâmico' 'O Windows deixa de pausar o temporizador quando está ocioso. Gasta mais energia e não achei ganho medido em jogos.' @(
+    New-Tw 'disable-dynamic-ticking' 'E916' 'Desligar o relógio dinâmico' 'O Windows deixa de pausar o temporizador quando está ocioso. Gasta mais energia sem ganho medido em jogos.' @(
         New-TwFunc 'bcd' 'disabledynamictick' 'yes' $script:TwLerTick $script:TwGravarTick) @{ Curto = 'Relógio dinâmico'; Selo = 'testar'; Risco = 'atencao'; Reinicio = $true; Lento = $true
         Avisos = { param($pc) 'Muda a configuração de inicialização. Se você usa BitLocker, tenha a chave de recuperação em mãos.' } }
     New-Tw 'set-win32-priority-separation' 'E9D9' 'Prioridade para o programa em primeiro plano' 'Grava 26 em hexadecimal, que dá mais tempo de processador à janela ativa. Equivale ao que o Windows já usa em PCs, então não espere mudança.' @(
@@ -710,14 +710,14 @@ function Get-TwAjustes {
         New-TwReg "$pol\Windows Search" 'EnableDynamicContentInWSB' 0 1) @{ Curto = 'Bing na busca'; Explorer = $true }
     New-Tw 'disable-wifi-sense' 'E701' 'Desligar o Sensor de Wi-Fi' 'Impede a conexão automática a redes abertas sugeridas. A Microsoft já removeu esse recurso do Windows, então hoje é só uma garantia.' @(
         New-TwReg 'HKLM:\SOFTWARE\Microsoft\WcmSvc\wifinetworkmanager\config' 'AutoConnectAllowedOEM' 0) @{ Curto = 'Sensor de Wi-Fi' }
-    New-Tw 'wpbt' 'E950' 'Bloquear programas embutidos na BIOS' 'Impede que a placa-mãe instale programas do fabricante a cada inicialização, como o instalador de utilitários da Gigabyte ou da ASUS.' @(
+    New-Tw 'wpbt' 'E950' 'Bloquear programas embutidos na BIOS' 'Impede que a placa-mãe instale programas do fabricante a cada inicialização, como o instalador de utilitários da marca.' @(
         New-TwReg "$ctl\Session Manager" 'DisableWpbtExecution' 1 0) @{ Curto = 'Programas da BIOS'; Selo = 'funciona'; Risco = 'atencao'; Reinicio = $true
         Avisos = { param($pc) 'Se o notebook tem rastreamento antifurto pela BIOS, ele deixa de funcionar.' } }
     New-Tw 'lighter-defender-scans' 'E83D' 'Verificações do antivírus mais leves' 'O Defender passa a verificar com prioridade baixa, só com o PC ocioso e usando até 20% do processador. A proteção em tempo real não muda.' @(
         New-TwFunc 'defender' 'ScanAvgCPULoadFactor' '20' $script:TwLerDefender $script:TwGravarDefender
         New-TwFunc 'defender' 'EnableLowCpuPriority' 'True' $script:TwLerDefender $script:TwGravarDefender
         New-TwFunc 'defender' 'ScanOnlyIfIdleEnabled' 'True' $script:TwLerDefender $script:TwGravarDefender) @{ Curto = 'Defender mais leve'; Selo = 'pequeno'; Lento = $true }
-    New-Tw 'disable-defender-rtp' 'EA18' 'Desligar a proteção em tempo real' 'O antivírus para de verificar arquivos quando são abertos. Não recomendo: prefira deixar as verificações mais leves.' @(
+    New-Tw 'disable-defender-rtp' 'EA18' 'Desligar a proteção em tempo real' 'O antivírus para de verificar arquivos quando são abertos. Não recomendado: prefira deixar as verificações mais leves.' @(
         New-TwFunc 'defender' 'DisableRealtimeMonitoring' 'True' $script:TwLerDefender $script:TwGravarDefender) @{ Curto = 'Proteção em tempo real'; Selo = 'testar'; Risco = 'arriscado'; Lento = $true
         Avisos = { param($pc)
             'Seu PC fica sem proteção contra vírus. O Windows costuma religar sozinho depois de um tempo.'

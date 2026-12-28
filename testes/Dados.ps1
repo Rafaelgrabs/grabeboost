@@ -52,7 +52,7 @@ function Get-ResEstado { @{ Ligado = $script:ResFalso; Existe = $script:ResFalso
 function Enable-ResInicio { if (Test-Path -LiteralPath (Join-Path $script:Motor.Dados 'inicio-falha.txt')) { throw 'Falha de mentira.' }; $script:ResFalso = $true; $script:ResFalta = $false; 'O Grabe Boost vai abrir na bandeja quando você entrar no Windows.' }
 function Disable-ResInicio { $script:ResFalso = $false; 'O Grabe Boost não abre mais com o Windows.' }
 function Get-ManutNvidia { [pscustomobject]@{ Estado = 'novo'; Placa = 'NVIDIA GeForce RTX 4060'; Instalada = '596.21'; Nova = '621.47'; Data = [datetime]'2026-12-01'; Texto = 'Há a versão 621.47. Você usa a 596.21.'; Pagina = 'https://www.nvidia.com/Download/index.aspx' } }
-function Get-SinalTogs { @{ Instalado = $true; Mexeu = $true; Plano = $false } }
+
 function Get-ManutRegBackups { @() }
 function Test-ManutDnsLatencia { [pscustomobject]@{ Id = 'cloudflare'; Nome = 'Cloudflare'; Servidor = '1.1.1.1'; Ms = 8.4; Falhas = 0 } }
 function Get-ModojogoRamUso { 47 }

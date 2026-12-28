@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $nuc = Join-Path $PSScriptRoot '../nucleo'
 . "$nuc/Motor.ps1"; . "$nuc/Catalogo.ps1"; . "$PSScriptRoot/RegistroFalso.ps1"; . "$nuc/Integracao.ps1"; . "$nuc/Paginas.ps1"
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('mp_' + [guid]::NewGuid().ToString('N')); Initialize-MotorFalso $tmp
-$Menta = 'm'; $Ambar = 'a'; $Gelo = 'g'; $Risco = 'r'; $Fraco = 'f'; $script:Mudando = @{}; $script:Extra = @{}; $script:Listas = @{}; $script:Togs = $null; $script:Dados = $null
+$Menta = 'm'; $Ambar = 'a'; $Gelo = 'g'; $Risco = 'r'; $Fraco = 'f'; $script:Mudando = @{}; $script:Extra = @{}; $script:Listas = @{}; $script:Dados = $null
 function New-Peca($h) { return [pscustomobject]@{ Id = $h.Id; Nome = [string]$h.Nome; Texto = [string]$h.Texto; Extra = [string]$h.Extra; Valor = [string]$h.Valor } }
 function New-Secao([string]$id, [string]$nome, $itens, $h) { [void]$h; return [pscustomobject]@{ Id = $id; Nome = $nome; Itens = @($itens | Where-Object { $_ }) } }
 function Format-Plural([int]$n, [string]$um, [string]$varios) { if ($n -eq 1) { return "1 $um" }; return "$n $varios" }
@@ -27,13 +27,13 @@ try {
     $intel = Get-Retrato (New-Pc @{ Cpu = '13th Gen Intel(R) Core(TM) i7-13700K'; Placa = 'Z790'; PlacaMarca = 'Micro-Star'; RamVel = 6000; RamNominal = 6000; Hz = 240; HzMax = 240 })
     Confirm-Que 'Intel: sem termos da AMD' ($intel.Texto -notmatch 'SVM e IOMMU|fTPM ligados|PBO|DOCP|AM4' -and $intel.Texto -match 'VT-x e VT-d' -and $intel.Texto -match 'PTT')
     Confirm-Que 'Intel: teto de FPS acompanha o monitor' ($intel.Texto -match '224 em 240 Hz')
-    Confirm-Que 'placa que não é Gigabyte não recebe o menu da Gigabyte' ($intel.Texto -notmatch 'Settings > IO Ports|Tweaker >')
     $amd = Get-Retrato (New-Pc @{ Gpu = 'AMD Radeon RX 7600'; Driver = $null; Bar1 = $null })
     Confirm-Que 'placa AMD: sem Reflex, G-Sync nem painel da NVIDIA' ($amd.Texto -notmatch 'Reflex|G-Sync|painel da NVIDIA|NVIDIA App' -and $amd.Texto -match 'FreeSync' -and $amd.Rec -notcontains 'cs2reflex')
     Confirm-Que 'placa AMD: Resizable BAR sem leitura não vira "Ligar"' ($amd.Texto -match 'Resizable BAR[^\[]*\[Confira\]')
     $note = Get-Retrato (New-Pc @{ Notebook = $true; Cpu = 'Intel(R) Core(TM) i5-12450H'; Gpu = 'NVIDIA GeForce RTX 3050 Laptop GPU'; RamVel = 2666; RamNominal = 3200; Hz = 0; HzMax = 0 })
     Confirm-Que 'notebook: modo de energia não é recomendado' ($note.Rec -notcontains 'modoenergia' -and $note.Texto -match 'tomada')
     Confirm-Que 'notebook: não manda ligar XMP nem fala em 0 Hz' ($note.Texto -notmatch 'XMP|parece desligado| 0 Hz')
+    Confirm-Que 'Hz desconhecido: não inventa um número de FPS' ($note.Texto -match 'uns 5% a menos' -and $note.Texto -notmatch 'em 144 Hz')
     $x3d = Get-Retrato (New-Pc @{ Cpu = 'AMD Ryzen 9 7950X3D 16-Core Processor' }); $x1 = Get-Retrato (New-Pc @{ Cpu = 'AMD Ryzen 7 7800X3D 8-Core Processor' })
     Confirm-Que 'X3D de dois blocos: gravação e modo de energia ficam de fora' ($x3d.Rec -notcontains 'gravacao' -and $x3d.Rec -notcontains 'modoenergia' -and $x3d.Texto -match 'Game Bar')
     Confirm-Que 'X3D de um bloco: recomendados normais' ($x1.Rec -contains 'gravacao' -and $x1.Rec -contains 'modoenergia')
@@ -70,7 +70,7 @@ try {
     $leg = Get-Retrato (New-Pc @{ Uefi = $false; SecureBoot = $false }); Confirm-Que 'Legacy: explica o UEFI' ($leg.Texto -match 'modo antigo')
     # Sem CS2: nada do jogo aparece como pendente.
     $script:Motor.VideoCs2 = $null; Confirm-Que 'sem CS2: ajustes de vídeo do jogo não são oferecidos' (-not @($script:Catalogo | Where-Object { @($_.Ops | Where-Object { $_.T -eq 'Cs2' }).Count -and (Get-EstadoAjuste $_) -ne 'indisponivel' }).Count)
-    foreach ($r in $intel, $amd, $note, $x3d, $w10) { Confirm-Que 'nenhum texto supõe outro processador ou placa' ($r.Texto -notmatch '5500|AORUS|5060|B550') }
+    foreach ($r in $intel, $amd, $note, $x3d, $w10) { Confirm-Que 'nenhum texto supõe um PC, uma marca de placa ou outro otimizador' ($r.Texto -notmatch 'B550|Gigabyte|AM4|1280|Settings >|Tweaker') }
     $pobre = [pscustomobject]@{ Cpu = $null; Gpu = $null }; Confirm-Que 'PC que não informa quase nada não derruba a tela' ($(try { [void](Get-Retrato $pobre); $true } catch { Write-Host $_; $false }))
 }
 finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }

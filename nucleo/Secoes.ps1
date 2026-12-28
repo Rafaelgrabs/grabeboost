@@ -23,8 +23,6 @@ function Get-SecaoExtra([string]$chave, [string]$nome, [scriptblock]$monta, $h =
 }
 $TextoExtra = @{ cs2 = 'Procurando a Steam, sua conta e as opções do jogo.'; perif = 'Mouse, teclado e rede.'; bios = 'Perguntando ao Windows o que a BIOS deixou ligado.'; saude = 'Discos, quedas, erros de hardware, antivírus e atualizações.'; drivers = 'O Windows leva alguns segundos para listar os drivers.'; fundo = 'Serviços, tarefas agendadas e a pasta Inicializar.'; programas = 'Lendo a lista de programas instalados.'; inicio = 'Vendo se o app abre com o Windows.'; nvidia = 'Perguntando ao site da NVIDIA.'; pontos = 'Perguntando ao Windows.' }
 
-# Recomendados que não vêm ligados de fábrica: se já estão ligados, foi alguém que ligou. Os outros podem ser só o padrão do Windows.
-$TogsComuns = 'gravacao', 'p2p', 'janela', 'mouse', 'rede', 'modoenergia'
 function ConvertTo-PecaAjuste($a, $b, [switch]$SemSelo) {
     $e = $script:Estados[$a.Id]; if (-not $e) { return }
     $selo = if ($a.Risco -eq 'arriscado') { @('Arriscado', $Risco) } elseif ($a.Risco -eq 'atencao') { @('Atenção', $Ambar) } elseif ($a.Rec) { @('Recomendado', $Menta) } else { @($script:Selos[$a.Selo][0], $Fraco) }
@@ -45,8 +43,6 @@ function ConvertTo-PecaAjuste($a, $b, [switch]$SemSelo) {
     if ($vai) { $h.Valor = 'Conferindo' }
     elseif ($on -and -not $meu) {
         $h.Valor = 'Já estava assim'
-        if ($a.Id -eq 'gpu-plano' -and $script:Togs.Plano) { $h.Valor = 'Ligado pelo TogsBoost'; $h.Aviso = 'O plano em uso é o do TogsBoost, também feito do Desempenho Máximo. O Grabe Boost não consegue desfazer: volte por lá.' }
-        elseif ($script:Togs.Mexeu -and ($a.Id -in $TogsComuns -or (-not $a.Rec -and @($a.Ops | Where-Object { $null -eq $_.D -or "$($_.D)" -ne "$($_.V)" }).Count))) { $h.Valor = 'Já estava ligado'; $h.Aviso = (@($h.Aviso, 'Provavelmente pelo TogsBoost. O Grabe Boost não tem o valor de antes, então não consegue desfazer: volte por lá.') | Where-Object { $_ }) -join ' ' }
     }
     elseif ($on -and $a.Reinicio -and $script:Dados.Boot -and [datetime]$b[$a.Id].data -gt $script:Dados.Boot) { $h.Valor = 'Reinicie para valer'; $h.ValorCor = $Ambar }
     return New-Peca $h
@@ -81,7 +77,7 @@ function Test-X3dDuplo([string]$cpu) { return $cpu -match '\b(7900X3D|7950X3D|99
 function Get-Analise($d) {
     if ($null -ne $d.Bar1) {
         if ($d.Bar1 -gt 256) { @{ Nota = 1; Nome = 'Resizable BAR ligado'; Texto = "O processador enxerga $($d.Bar1) MB da placa de vídeo de uma vez." } }
-        elseif ("$($d.Gpu)" -match 'RTX [345]\d\d\d') { @{ Nota = 0; Curto = 'Resizable BAR'; Nome = 'Resizable BAR está desligado'; Texto = "Sua $($d.Gpu -replace 'NVIDIA GeForce ', '') aceita. Costuma render alguns por cento em parte dos jogos. No CS2 é neutro: no teste que achei a média ficou igual, e o 1% low foi 6% melhor com ele desligado. O passo a passo está em BIOS." } }
+        elseif ("$($d.Gpu)" -match 'RTX [345]\d\d\d') { @{ Nota = 0; Curto = 'Resizable BAR'; Nome = 'Resizable BAR está desligado'; Texto = "Sua $($d.Gpu -replace 'NVIDIA GeForce ', '') aceita. Costuma render alguns por cento em parte dos jogos. No CS2 é neutro: num teste público a média ficou igual, e o 1% low foi 6% melhor com ele desligado. O passo a passo está em BIOS." } }
     }
     $xmp = if ($d.PlacaMarca -and $d.Cpu -match 'Intel') { 'XMP' } else { 'XMP, DOCP ou EXPO' }
     if ($d.RamVel -and $d.RamNominal) {
@@ -104,24 +100,24 @@ function Get-Analise($d) {
     if ($d.Notebook) { @{ Nota = 2; Nome = 'Notebook: jogue na tomada'; Texto = 'Na bateria, o processador e a placa de vídeo trabalham limitados. No programa do fabricante, use o modo de desempenho ao jogar.' } }
     if ($d.Build -and [int]$d.Build -lt 22000) { @{ Nota = 2; Nome = 'Windows 10'; Texto = $(if ([int]$d.Build -ge 19045) { 'O FACEIT só aceita a versão 22H2, a sua, com as atualizações estendidas (ESU).' } else { 'O FACEIT só aceita a versão 22H2, e a sua é mais antiga. Atualize pelo Windows Update.' }) + ' Os ajustes que só existem no Windows 11 aparecem como "Não se aplica".' } }
     if ("$($d.Cpu)" -match 'X3D') { @{ Nota = 1; Nome = 'Processador com 3D V-Cache'; Texto = 'É o tipo que melhor roda o CS2.' + $(if (Test-X3dDuplo $d.Cpu) { ' O seu tem dois blocos de núcleos e precisa da Game Bar para pôr o jogo no certo: não a remova.' } else { '' }) } }
-    elseif ("$($d.Cpu)" -match 'Ryzen \d (5\d00G?|4\d00G?)(?!\w)' -and $d.Cpu -match '5500|5600G|5700G|4\d00') { @{ Nota = 2; Nome = 'Seu limite no CS2 é o processador'; Texto = 'Este modelo tem bem menos cache L3 que um Ryzen 5 5600, e o CS2 depende muito de cache. Muitas placas AM4 aceitam um Ryzen com 3D V-Cache, com a BIOS atualizada: é a troca que mais subiria seu FPS. Confira a lista de processadores no site da sua placa.' } }
+    elseif ($d.Cpu) { @{ Nota = 2; Nome = 'No CS2, o processador costuma ser o limite'; Texto = "Este PC usa $(("$($d.Cpu)" -replace '\((R|TM)\)|\s+\d+-Core Processor|\s+CPU\s+@.*$', '' -replace '\s+', ' ').Trim()). O jogo depende de poucos núcleos rápidos e de muito cache L3, então baixar os gráficos ajuda menos do que em outros jogos.$(if (-not $d.Notebook) { ' Se um dia for trocar uma peça pensando no CS2, compare primeiro os processadores.' })" } }
     if ($d.Pesados.Count) { @{ Nota = 2; Nome = 'Programas pesados abertos agora'; Texto = (@($d.Pesados | ForEach-Object { "$($_.Nome) ($(Format-Tamanho ([long]$_.MB * 1MB)))" }) -join ', ') + '. Fechar o que não usa antes de jogar libera processador.' } }
 }
 
 function Get-ItensBios($d) {
-    $amd = "$($d.Cpu)" -match 'AMD|Ryzen'; $giga = "$($d.PlacaMarca)" -match 'Gigabyte'   # só os menus da Gigabyte foram conferidos; nas outras, o app diz o nome da opção
+    $amd = "$($d.Cpu)" -match 'AMD|Ryzen'   # os menus mudam de placa para placa: o app diz o nome da opção, não o caminho
     $semBar = $null -eq $d.Bar1; $rebar = $d.Bar1 -gt 256; $aceita = "$($d.Gpu)" -match 'RTX [345]\d\d\d|Arc'; $xmp = -not $d.RamNominal -or $d.RamVel -ge $d.RamNominal
     $dia = @('Em dia', $Menta); $lig = @('Ligar', $Ambar); $ver = @('Confira', $Gelo)
     $perfil = if ($amd) { 'XMP, DOCP ou EXPO' } else { 'XMP' }; $virt = if ($amd) { 'SVM e IOMMU' } else { 'VT-x e VT-d' }; $tpm = if ($amd) { 'fTPM' } else { 'PTT' }
     $itens = @(
-        @('Resizable BAR', 'Dá ao processador acesso à memória inteira da placa de vídeo. Ganho em parte dos jogos, neutro no CS2.', $(if (-not $rebar) { $(if ($giga -and $amd) { "1. Settings > IO Ports > Above 4G Decoding: Enabled`n2. No mesmo lugar, Re-Size BAR Support: Auto`n3. Salve com F10. Se a tela não ligar, limpe o CMOS para voltar ao padrão." } else { "Procure Above 4G Decoding e Re-Size BAR Support, e ligue os dois. O caminho está no manual da sua placa.`nSalve com F10. Se a tela não ligar, limpe o CMOS para voltar ao padrão." }) }), $(if ($rebar) { $dia } elseif ($semBar -or -not $aceita) { $ver } else { $lig }), 'E7F4'),
-        @("Perfil de memória ($perfil)", 'Faz a memória rodar na velocidade anunciada em vez da básica.', $(if (-not $xmp) { $(if ($giga) { 'Tweaker > Extreme Memory Profile (X.M.P.): Profile 1' } else { "Procure $perfil e escolha o Profile 1." }) }), $(if (-not $d.RamNominal) { $ver } elseif ($xmp) { $dia } else { $lig }), 'E964'),
+        @('Resizable BAR', 'Dá ao processador acesso à memória inteira da placa de vídeo. Ganho em parte dos jogos, neutro no CS2.', $(if (-not $rebar) { ("Procure Above 4G Decoding e Re-Size BAR Support, e ligue os dois. O caminho está no manual da sua placa.`nSalve com F10. Se a tela não ligar, limpe o CMOS para voltar ao padrão.") }), $(if ($rebar) { $dia } elseif ($semBar -or -not $aceita) { $ver } else { $lig }), 'E7F4'),
+        @("Perfil de memória ($perfil)", 'Faz a memória rodar na velocidade anunciada em vez da básica.', $(if (-not $xmp) { "Procure $perfil e escolha o Profile 1." }), $(if (-not $d.RamNominal) { $ver } elseif ($xmp) { $dia } else { $lig }), 'E964'),
         @("CSM desligado, Secure Boot e $tpm ligados", 'O FACEIT exige Secure Boot e TPM. Não mexa nestes três.', $null, $(if ($d.SecureBoot) { $dia } else { $lig }), 'E72E'),
-        @($virt, 'São a base do VBS, que o FACEIT cobra de parte das contas. Guias de "FPS máximo" mandam desligar: para jogar FACEIT, não.', $(if ($giga -and $amd) { 'SVM: Tweaker > Advanced CPU Settings. IOMMU: Settings > Miscellaneous, em Auto ou Enabled.' }), @('Deixe ligado', $Gelo), 'EA18')
+        @($virt, 'São a base do VBS, que o FACEIT cobra de parte das contas. Guias de "FPS máximo" mandam desligar: para jogar FACEIT, não.', $null, @('Deixe ligado', $Gelo), 'EA18')
     )
     if ($d.Notebook) { $itens = @($itens | Where-Object { $_[0] -notlike 'Perfil*' }) }
     elseif ($amd) {
-        $itens += , @('PBO e Curve Optimizer', 'Opcional e avançado. Reduz a voltagem para o processador segurar clocks mais altos. Ganho pequeno e varia por peça; valor agressivo causa travamentos. Nem todo Ryzen aceita. A AMD não cobre danos por PBO na garantia.', "1. $(if ($giga) { 'Settings > AMD Overclocking > ' })Precision Boost Overdrive: Advanced`n2. Curve Optimizer: All Cores, Negative, 10`n3. Teste com CoreCycler ou OCCT por algumas horas. Reiniciou ou travou: volte para 5 ou desligue.", @('Opcional', $Gelo), 'EC4A')
+        $itens += , @('PBO e Curve Optimizer', 'Opcional e avançado. Reduz a voltagem para o processador segurar clocks mais altos. Ganho pequeno e varia por peça; valor agressivo causa travamentos. Nem todo Ryzen aceita. A AMD não cobre danos por PBO na garantia.', "1. Precision Boost Overdrive: Advanced`n2. Curve Optimizer: All Cores, Negative, 10`n3. Teste com CoreCycler ou OCCT por algumas horas. Reiniciou ou travou: volte para 5 ou desligue.", @('Opcional', $Gelo), 'EC4A')
         $itens += , @('Global C-State e Power Supply Idle', 'Desligar C-States pode até reduzir o turbo de um núcleo, que é o que o CS2 mais usa.', $null, @('Deixe em Auto', $Gelo), 'E945')
     }
     else { $itens += , @('C-States', 'Desligar pode até reduzir o turbo de um núcleo, que é o que o CS2 mais usa.', $null, @('Deixe em Auto', $Gelo), 'E945') }
@@ -190,11 +186,11 @@ function Get-SecoesCs2($b) {
     if ($script:Listas.PresetFora) { New-Secao 'fora1' 'Por que não está no 1 clique' @($script:Listas.PresetFora | ForEach-Object { New-Peca @{ Nome = $_.Nome; Texto = $_.Motivo } }) }
 }
 function Get-SecoesSync {
-    $nv = "$($script:Dados.Gpu)" -match 'NVIDIA'; $hz = [int]$script:Dados.Hz; if (-not $hz) { $hz = 144 }
-    $teto = [int]($hz - $hz * $hz / 3600)   # onde o Reflex segura o FPS com G-Sync e V-Sync ligados
+    $nv = "$($script:Dados.Gpu)" -match 'NVIDIA'; $hz = [int]$script:Dados.Hz
+    $perto = if ($hz) { "perto de $([int]($hz - $hz * $hz / 3600)) em $hz Hz" } else { 'uns 5% a menos' }   # onde o Reflex segura o FPS com G-Sync e V-Sync ligados
     New-Secao 'sync' 'Sincronia: escolha um caminho' @(
-        $(if ($nv) { New-Peca @{ Nome = 'Se o monitor tem G-Sync ou FreeSync: G-Sync + V-Sync + Reflex'; Texto = "É o que a Valve recomenda: sem imagem cortada e com baixa latência. O FPS fica um pouco abaixo dos Hz do monitor (perto de $teto em $hz Hz), e isso é de propósito."; Extra = 'Ligue o G-Sync no painel da NVIDIA, depois V-Sync e Reflex nas opções de vídeo do CS2. Reinicie o jogo.'; Valor = 'Mais suave'; ValorCor = $Menta } }
-        else { New-Peca @{ Nome = 'Se o monitor tem FreeSync ou VRR: sincronia ligada e FPS abaixo dos Hz'; Texto = "Sem imagem cortada. Fixe o FPS um pouco abaixo dos Hz do monitor, perto de $teto em $hz Hz, para a sincronia não sair de ação."; Extra = 'Ligue o FreeSync ou o VRR no programa da sua placa de vídeo e use fps_max no CS2.'; Valor = 'Mais suave'; ValorCor = $Menta } })
+        $(if ($nv) { New-Peca @{ Nome = 'Se o monitor tem G-Sync ou FreeSync: G-Sync + V-Sync + Reflex'; Texto = "É o que a Valve recomenda: sem imagem cortada e com baixa latência. O FPS fica um pouco abaixo dos Hz do monitor ($perto), e isso é de propósito."; Extra = 'Ligue o G-Sync no painel da NVIDIA, depois V-Sync e Reflex nas opções de vídeo do CS2. Reinicie o jogo.'; Valor = 'Mais suave'; ValorCor = $Menta } }
+        else { New-Peca @{ Nome = 'Se o monitor tem FreeSync ou VRR: sincronia ligada e FPS abaixo dos Hz'; Texto = "Sem imagem cortada. Fixe o FPS um pouco abaixo dos Hz do monitor, $perto, para a sincronia não sair de ação."; Extra = 'Ligue o FreeSync ou o VRR no programa da sua placa de vídeo e use fps_max no CS2.'; Valor = 'Mais suave'; ValorCor = $Menta } })
         (New-Peca @{ Nome = 'Se não tem, ou se prefere FPS máximo: tudo livre'; Texto = "V-Sync desligado$(if ($nv) { ' e Reflex ligado' }). É o menor atraso possível, com alguma imagem cortada."; Extra = 'Se o FPS oscila muito, fixe fps_max num valor que o PC segure sempre. Mude antes de entrar no servidor: conectado, o CS2 não aceita.'; Valor = 'Mais FPS'; ValorCor = $Menta })
     )
 }
@@ -209,12 +205,11 @@ function Get-SecoesModoJogo($b) {
     $txt = if (-not $on) { 'Desligado: abrir um jogo não muda nada.' } elseif ($script:Passo.Jogo) { "$($script:Passo.Jogo) aberto: $(Format-Plural @($script:Passo.Ligados).Count 'ajuste valendo' 'ajustes valendo')." } else { 'Esperando um jogo abrir. Quando fechar, tudo volta ao que era.' }
     $i = Get-Extra 'inicio'
     $falta = if (-not $on) { '' } elseif ($i -and -not $i.Ligado) { 'O app não está abrindo com o Windows. Depois de reiniciar, abra o Grabe Boost antes de jogar.' } elseif (-not $script:Tela.bandeja) { 'Fechar a janela encerra o app, e o Modo Jogo para. Minimize, ou ligue a bandeja em Configurações.' } else { '' }
-    if ($script:Togs.Instalado) { New-Secao 'togs' 'Você também tem o TogsBoost' @(New-PecaEstado 'Use o Modo Jogo de um só' 'Os dois mexem nas mesmas opções quando o jogo abre e fecha. Com os dois ligados, um pode guardar como original o valor que o outro pôs. Escolha um e desligue o outro.' 'atencao') }
     New-Secao 'geral' 'Chave geral' @(
         (New-Peca @{ Id = 'mj:ativo'; Tipo = 'chave'; Nome = 'Usar o Modo Jogo'; Texto = $txt; Aviso = $falta; Ligado = $on; Ocupado = $script:Mudando.ContainsKey('mj:ativo'); Pode = Test-Pode 'mj:ativo'; Valor = $(if ($script:Passo.Jogo) { 'Valendo agora' } else { '' }); ValorCor = $Menta })
         (New-Peca @{ Id = 'mj:ram'; Tipo = 'chave'; Nome = 'Limpar a RAM sozinho'; Texto = "Só quando passa de $([int]$script:Mj.RamUsoMinimo)% de uso, a cada $([int]$script:Mj.RamMinutos) minutos, e nunca com jogo aberto."; Aviso = 'Não espere ganho: o Windows usa a memória livre como cache.'; Ligado = [bool]$script:Mj.RamAgendada; Ocupado = $script:Mudando.ContainsKey('mj:ram'); Pode = Test-Pode 'mj:ram' })
         (Get-PecaInicio)
-    )
+    ) @{ Nota = 'Se outro otimizador também tem um modo de jogo, use só um: os dois mudam as mesmas opções, e um guarda como original o valor do outro.' }
     Get-SecoesDados 'modojogo' $b | ForEach-Object { if ($_.Id -eq 'g:Durante o jogo') { $_.Nota = 'Aqui a chave é a sua escolha. O ajuste só vale com um jogo aberto e a chave geral ligada.' }; $_ }
 }
 
@@ -224,7 +219,7 @@ function Get-SecoesNvidia {
     New-Secao 'nvidia' 'No NVIDIA App ou Painel de Controle NVIDIA' @(
         (New-Peca @{ Nome = 'Tamanho do cache de shader: 10 GB ou mais'; Texto = 'Cache pequeno enche, apaga o que é antigo e as travadinhas voltam.'; Valor = 'Recomendado'; ValorCor = $Menta })
         (New-Peca @{ Nome = 'Modo de baixa latência: Desligado'; Texto = 'Com o Reflex ligado no jogo, o do driver não soma nada.'; Valor = 'Recomendado'; ValorCor = $Menta })
-        (New-Peca @{ Nome = 'Gerenciamento de energia: Desempenho máximo, só para o cs2.exe'; Texto = 'Impede a placa de baixar o clock, porque o CS2 quase não a usa em resolução baixa. Compare o 1% low antes e depois.'; Valor = 'Teste A/B'; ValorCor = $Ambar })
+        (New-Peca @{ Nome = 'Gerenciamento de energia: Desempenho máximo, só para o cs2.exe'; Texto = 'Impede a placa de baixar o clock, o que acontece quando o jogo não a usa por inteiro. Compare o 1% low antes e depois.'; Valor = 'Teste A/B'; ValorCor = $Ambar })
     ) @{ Nota = 'Guia para quem prefere mudar à mão, em vez de usar um dos perfis acima.' }
 }
 function Get-SecoesPerifericos {
@@ -380,7 +375,6 @@ function Get-SecoesConfig {
         (New-Peca @{ Nome = "Versão $Versao"; Texto = 'Ao abrir uma versão mais nova, a cópia que inicia com o Windows é atualizada junto.' })
         (New-Peca @{ Nome = 'Módulos carregados'; Texto = $(if ($script:Listas.Modulos) { $script:Listas.Modulos -join ', ' } else { 'Nenhum além do básico' }); Aviso = $(if ($script:Listas.Erros) { "Avisos: $($script:Listas.Erros -join '; ')" } else { '' }); Valor = "$($script:Catalogo.Count) ajustes"; ValorCor = $Fraco })
     )
-    New-Secao 'mitos' 'Não espere milagre' @($script:Mitos | ForEach-Object { New-Peca @{ Nome = $_[0]; Texto = $_[1]; Valor = $_[2]; ValorCor = $(if ($_[2] -eq 'Deixe ligado') { $Menta } else { $Ambar }) } }) @{ Nota = 'Ajustes populares que rendem pouco, nada, ou atrapalham no seu caso.' }
 }
 
 $script:Filtro = 'Todos'

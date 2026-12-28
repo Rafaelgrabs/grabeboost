@@ -181,7 +181,7 @@ $script:Pag = 'inicio'; $script:Dados = $null; $script:Estados = @{}; $script:Av
 $script:Mudando = @{}      # id -> fila | reler: a chave fica em "conferindo" até o motor reler
 $script:Medidas = @{}      # id da ação -> texto de Medir
 $script:Extra = @{}        # leitura feita ao abrir a página -> @{ Estado = lendo | ok | erro; Dados; Erro }
-$script:Listas = @{ Limpeza = @() }; $script:Mj = @{ Ativo = $false }; $script:Passo = @{ Jogo = $null; Ligados = @(); Falhas = @{} }; $script:Sobras = $null; $script:DnsMedido = $null; $script:Togs = $null
+$script:Listas = @{ Limpeza = @() }; $script:Mj = @{ Ativo = $false }; $script:Passo = @{ Jogo = $null; Ligados = @(); Falhas = @{} }; $script:Sobras = $null; $script:DnsMedido = $null
 $Menta = '#4FE0B8'; $Ambar = '#FFC95C'; $Gelo = '#8FD6E4'; $Risco = '#FF9AA8'; $Fraco = '#A9B9C5'
 $Anima = -not $Captura -and [Windows.SystemParameters]::ClientAreaAnimation
 
@@ -374,7 +374,7 @@ $CodEstados = {
         if ($e.hagsoff) { if ($h -eq -1) { $e.hagsoff = 'indisponivel' } elseif ($h -eq 0) { $e.hagsoff = 'ligado' } }
         if ($e['gpu-hags']) { if ($h -eq -1) { $e['gpu-hags'] = 'indisponivel' } elseif ($h -eq 1 -and $null -eq (Read-Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode')) { $e['gpu-hags'] = 'ligado' } }
     }
-    @{ Estados = $e; Avisos = $av; Inicio = @(Get-Inicializacao); Togs = Get-SinalTogs }
+    @{ Estados = $e; Avisos = $av; Inicio = @(Get-Inicializacao) }
 }.ToString()
 # Leituras de cada página. Rodam ao abrir a página, uma vez, e de novo quando algo dela muda.
 $CodExtra = @{
@@ -434,7 +434,7 @@ function Request-Estados([string[]]$Ids) {
         if ($ultima) { Clear-Mudando }
         if ($erro) { Set-Status "Não consegui ler os ajustes: $erro" 'erro'; Update-Pagina; return }
         $v = $r[$r.Count - 1]; foreach ($k in $v.Estados.Keys) { $script:Estados[$k] = $v.Estados[$k] }; foreach ($k in $v.Avisos.Keys) { $script:Avisos[$k] = $v.Avisos[$k] }
-        $script:Inicio = @($v.Inicio); if ($v.Togs) { $script:Togs = $v.Togs }; Update-Pagina
+        $script:Inicio = @($v.Inicio); Update-Pagina
     }
     if ($Ids) { Start-Fundo $CodEstados @{ Ids = $Ids } -Vez 1 $fim -Ctx $true; return }
     foreach ($l in 1, 2) { Start-Fundo $CodEstados @{ Leva = $l } -Vez 1 $fim -Ctx ($l -eq 2) }

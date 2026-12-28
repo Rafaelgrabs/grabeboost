@@ -24,17 +24,29 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 
 ## Novidades
 
-### 28/12/2026 · Abre sozinho com o Windows (versão 2026.12.28.2)
+### 28/12/2026 · Feito para qualquer PC (versão 2026.12.28.3)
+
+- **Textos para todo mundo.** As dicas não supõem mais um processador, uma placa ou uma resolução. O que aparece sobre o seu PC é lido na hora, nele mesmo.
+- **BIOS sem marca.** O guia diz o nome de cada opção, e não o caminho de menu de um fabricante só. O caminho está no manual da sua placa.
+- **Processador.** A Análise de saúde mostra o modelo do seu PC e explica por que ele costuma ser o limite no CS2.
+- **Menos texto.** Saiu de Configurações a lista de mitos, e saíram os avisos sobre outros programas.
+- **O que já estava ligado** aparece como "Já estava assim" e não muda pelo app, porque o valor anterior não é conhecido.
+
+> [!NOTE]
+> Se a versão que você baixou antes estiver na bandeja, clique no ícone dela com o botão direito e escolha **Sair** antes de abrir esta.
+
+<img src="docs/telas/config.png" width="900" alt="Página Configurações, com a bandeja e o Abrir com o Windows ligados e o número da versão">
+
+<details>
+<summary><b>28/12/2026 · Abre sozinho com o Windows (versão 2026.12.28.2)</b></summary>
+<br>
 
 - **Início automático já ligado.** Na primeira abertura como administrador, o app liga **Abrir com o Windows** e a bandeja, porque o Modo Jogo só funciona com ele aberto. Um aviso conta isso uma vez e traz o botão **Desligar**.
 - **A sua escolha fica.** Se você desligar, nenhuma versão nova liga de novo.
 - **A cópia se atualiza.** Ao abrir uma versão mais nova, a cópia que inicia com o Windows é trocada por ela. Uma pasta antiga não substitui uma cópia mais nova.
 - **O Modo Jogo avisa.** Se o início automático estiver desligado, a página diz que você precisa abrir o app antes de jogar. O Modo Jogo em si continua desligado até você ligar.
 
-> [!NOTE]
-> Se a versão que você baixou antes estiver na bandeja, clique no ícone dela com o botão direito e escolha **Sair** antes de abrir esta.
-
-<img src="docs/telas/config.png" width="900" alt="Página Configurações, com a bandeja e o Abrir com o Windows ligados e o número da versão">
+</details>
 
 <details>
 <summary><b>28/12/2026 · Windows 10</b></summary>
@@ -60,7 +72,6 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 - **Atestação do TPM.** O checklist do FACEIT agora confere também se o TPM está pronto para ela.
 - **Driver direto da NVIDIA.** O app consulta a versão mais nova para a sua placa e abre a página oficial. Baixar e instalar é com você.
 - **Dicas conforme o seu PC.** Os textos mudam para Intel, AMD, notebook, Ryzen X3D, pouca memória e Windows 10.
-- **Aviso de outro otimizador.** Se outro programa conhecido já ligou um ajuste, o app avisa que não tem o valor original.
 
 <img src="docs/telas/backup.png" width="900" alt="Página Backup, com os pontos de restauração e o histórico do que foi feito">
 
@@ -85,7 +96,7 @@ Muito otimizador promete FPS e não diz o que mudou. O Grabe Boost segue outras 
 - **Exige um ponto de restauração.** Antes de ligar um ajuste, o app procura um ponto do Windows das últimas 24 horas. Se não achar, cria um. Se não conseguir, não muda nada.
 - **Confere depois de mudar.** A chave só aparece ligada quando o app relê o Windows e confirma.
 - **Não empurra risco.** Os ajustes arriscados pedem confirmação e nunca entram nos recomendados.
-- **Conta o que não funciona.** Uma página lista os mitos de otimização e explica por que não ajudam.
+- **Serve para qualquer PC.** O app lê o hardware de cada um, e o que não serve ao seu aparece como "Não se aplica".
 
 ## O que ele faz
 
@@ -107,7 +118,7 @@ São mais de 120 ajustes, organizados em 15 páginas.
 | **Utilitários** | Troca e medição de DNS, reparos de rede, áudio, Bluetooth, SFC e DISM |
 | **Análise de saúde** | Discos, memória, monitor, segurança e erros recentes, com o que pede atenção primeiro |
 | **Backup** | Desfazer um ajuste ou todos, histórico dos últimos 30 dias, pontos de restauração e backups do registro |
-| **Configurações** | Abrir com o Windows, bandeja, outras preferências e a lista do que ficou de fora de propósito |
+| **Configurações** | Abrir com o Windows, bandeja, ajustes arriscados, atalho e versão do app |
 
 ### CS2
 
@@ -117,11 +128,11 @@ O checklist confere TPM, atestação do TPM, Secure Boot, VBS e IOMMU, que o FAC
 
 ### Conforme o seu PC
 
-As dicas mudam com o que o app encontra: Intel ou AMD, notebook, Ryzen X3D, pouca memória, Windows 10 ou placa que não é NVIDIA. Se outro otimizador conhecido já tiver mexido no Windows, ele avisa que não tem o valor original daqueles ajustes.
+As dicas mudam com o que o app encontra: Intel ou AMD, notebook, Ryzen X3D, pouca memória, Windows 10 ou placa que não é NVIDIA.
 
 ### Modo Jogo
 
-A chave geral começa desligada. Você escolhe os ajustes, e eles só valem com um jogo aberto. Se o app fechar no meio da partida por uma queda, ele desfaz o que ficou ligado na próxima vez que abrir. O Grabe Boost precisa ficar aberto, minimizado ou na bandeja.
+A chave geral começa desligada. Você escolhe os ajustes, e eles só valem com um jogo aberto. Se o app fechar no meio da partida por uma queda, ele desfaz o que ficou ligado na próxima vez que abrir. O Grabe Boost precisa ficar aberto, minimizado ou na bandeja. Se você usa outro otimizador com modo de jogo, deixe só um ligado.
 
 Por isso o app liga **Abrir com o Windows** na primeira abertura como administrador e avisa na hora. Ele passa a abrir escondido na bandeja, ao lado do relógio, sem pedir permissão a cada vez. Para isso, cria uma tarefa agendada com permissão de administrador e uma cópia do app em `C:\Program Files\GrabeBoost`, onde só administradores podem mexer. Você pode desligar no próprio aviso, na página Modo Jogo ou em Configurações.
 
@@ -209,7 +220,7 @@ O histórico fica só no seu PC.
 
 | Item | Situação |
 |---|---|
-| Testes automáticos com registro e sistema simulados | ✅ 1.578 verificações passaram |
+| Testes automáticos com registro e sistema simulados | ✅ 1.577 verificações passaram |
 | Cliques na janela com um PC de exemplo | ✅ 75 verificações passaram em cada modo, Windows 10 e 11 simulados |
 | Conferência só de leitura num Windows 11 real | ✅ Sem falhas, numa versão anterior a esta |
 | Abrir esta versão e o `.exe` num Windows real | ⏳ Falta confirmar |

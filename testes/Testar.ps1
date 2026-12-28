@@ -135,11 +135,10 @@ try {
     Add-Historico 'acao' 'ação "com" aspas'; $h = @(Read-Historico); Confirm-Que 'histórico: guarda só 30 dias' ($h.Count -eq 4 -and $h[0].Nome -eq 'ação "com" aspas' -and -not ([IO.File]::ReadAllText($arq) -match 'velha|lixo'))
     $trava = [IO.File]::Open($arq, 'Open', 'Read', 'None'); Enable-Ajuste $gr; $foi = (Get-EstadoAjuste $gr) -eq 'ligado'; Disable-Ajuste $gr; $trava.Close(); Confirm-Que 'histórico travado não impede ligar nem desfazer' ($foi -and (Get-Foto) -eq $f0)
 
-    # ----- Outro otimizador -----
-    function Test-PastaTogs { return $false }
-    $guarda = $script:Motor.Falso['Plano|esquema|ativo']; Confirm-Que 'sem sinal do TogsBoost' (-not (Get-SinalTogs).Mexeu)
-    Write-Reg 'HKLM:\SOFTWARE\TogsBoost\Antes\x' 'v' 'String' '1'; $script:Motor.Falso['Plano|esquema|ativo'] = $script:PlanoTogs; $f1 = Get-Foto; $s = Get-SinalTogs
-    Confirm-Que 'TogsBoost: chave e plano reconhecidos, sem mexer em nada' ($s.Mexeu -and $s.Plano -and -not $s.Instalado -and (Get-Foto) -eq $f1)
+    # ----- Plano de energia criado por outro programa -----
+    $guarda = $script:Motor.Falso['Plano|esquema|ativo']; $alheio = '12345678-0000-0000-0000-000000000001'; $script:Motor.Falso['Plano|esquema|ativo'] = $alheio
+    $nome = "HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\$alheio"; Write-Reg $nome 'FriendlyName' 'String' '@%SystemRoot%\system32\powrprof.dll,-15,Balanced'; Confirm-Que 'cópia do Equilibrado não conta como plano de desempenho' (-not (Test-PlanoForte))
+    Write-Reg $nome 'FriendlyName' 'String' '@%SystemRoot%\system32\powrprof.dll,-19,Ultimate Performance'
     Confirm-Que 'modo de energia não é oferecido num plano de desempenho' ((Get-EstadoAjuste (Find-Ajuste 'modoenergia')) -eq 'indisponivel'); $script:Motor.Falso['Plano|esquema|ativo'] = $guarda
 
     $v = ConvertFrom-Vprof '[VProf] FPS: Avg=251.3, P1=98.2'

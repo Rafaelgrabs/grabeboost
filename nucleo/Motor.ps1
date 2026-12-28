@@ -337,18 +337,12 @@ function Save-Backup($h) {
 }
 
 # ---------- Outro otimizador ----------
-# Só leitura: nada do TogsBoost é mudado ou apagado. Serve para explicar por que um ajuste já estava ligado.
-$script:PlanoTogs = '99999999-9999-9999-9999-999999999999'
-function Test-PastaTogs { return Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'togsboost') }
-function Get-SinalTogs {
-    try {
-        $instalado = [bool](Test-PastaTogs); $rastro = $false
-        foreach ($c in 'HKLM:\SOFTWARE\TogsBoost', 'HKCU:\SOFTWARE\TogsBoost') { if (Test-ChaveBruto $c) { $rastro = $true } }
-        return @{ Instalado = $instalado; Mexeu = ($instalado -or $rastro); Plano = ((Read-PlanoAtivo) -eq $script:PlanoTogs) }
-    }
-    catch { return @{ Instalado = $false; Mexeu = $false; Plano = $false } }
-}
 function Read-PlanoAtivo { if ($script:Motor.Teste) { return $script:Motor.Falso['Plano|esquema|ativo'] }; return [MB.Nativo]::LerPlano() }
+# Um plano de desempenho, do Windows ou copiado por qualquer programa. Nos copiados o número muda, mas o nome continua dizendo.
+function Test-PlanoForte {
+    $g = Read-PlanoAtivo; if (-not $g) { return $false }
+    return $g -in $script:PlanosFortes -or "$(Read-Reg "HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\$g" 'FriendlyName')" -match 'performance|desempenho'
+}
 
 function Get-PcEmCache { if (-not $script:Motor.Pc) { $script:Motor.Pc = Get-DadosPc }; return $script:Motor.Pc }
 function Test-Requisitos($ajuste) { if (-not $ajuste.Requisitos) { return $true }; return [bool](& $ajuste.Requisitos (Get-PcEmCache)) }

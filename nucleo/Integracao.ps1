@@ -66,8 +66,6 @@ function Get-ChaveTela($ajuste) {
         if (-not (Test-Requisitos $ajuste)) { return 'indisponivel' }
         if ((Read-ModojogoConfig).Escolhas -contains $ajuste.Id) { return 'ligado' }; return 'desligado'
     }
-    # O TogsBoost cria a própria cópia do Desempenho Máximo: para quem usa, este ajuste já está valendo.
-    if ($ajuste.Id -eq 'gpu-plano' -and (Read-PlanoAtivo) -eq $script:PlanoTogs -and -not (Read-Backup).Contains('gpu-plano')) { return 'ligado' }
     return Get-EstadoAjuste $ajuste
 }
 function Set-ChaveTela($ajuste, [bool]$ligar) {

@@ -9,7 +9,7 @@ $script:Paginas = @(
     @{ Id = 'modojogo'; Grupo = 'Jogar'; Nome = 'Modo Jogo'; Icone = 'M13,2 L4,14 H11 L10,22 L19,10 H12 Z'
        Texto = 'Liga quando o jogo abre e devolve tudo quando ele fecha. O Grabe Boost precisa ficar aberto, minimizado ou na bandeja.' }
     @{ Id = 'tweaks'; Grupo = 'Otimizar'; Nome = 'Tweaks'; Apelidos = @('windows'); Icone = 'M4,7 H13 M18,7 H20 M4,17 H7 M12,17 H20 M15.500,4.500 V9.500 M9.500,14.500 V19.500'
-       Texto = 'Os ajustes do Windows, separados por assunto. Desligar uma chave devolve o valor exato que estava antes.' }
+       Texto = 'Os ajustes do Windows, separados por assunto. Desligar uma chave devolve o valor exato que estava antes. O que já estava ligado antes do app aparece como "Já estava assim" e não muda por aqui, porque o valor anterior não é conhecido.' }
     @{ Id = 'gpu'; Grupo = 'Otimizar'; Nome = 'Placa de vídeo'; Icone = 'M2,6 V20 M2,8 H22 V17 H2 M14,12.500 A2.500,2.500 0 1 0 9,12.500 A2.500,2.500 0 1 0 14,12.500 Z M6,17 V20 H14 V17'
        Texto = 'Energia, agendamento e perfil do driver. Itens Teste A/B não têm resposta única: ligue um por vez e meça na página CS2.' }
     @{ Id = 'hardware'; Grupo = 'Otimizar'; Nome = 'Hardware'; Icone = 'M7,7 H17 V17 H7 Z M10,3 V7 M14,3 V7 M10,17 V21 M14,17 V21 M3,10 H7 M3,14 H7 M17,10 H21 M17,14 H21'
@@ -28,6 +28,6 @@ $script:Paginas = @(
        Texto = 'O que precisa de atenção vem primeiro.' }
     @{ Id = 'backup'; Grupo = 'Seu PC'; Nome = 'Backup'; Apelidos = @('restaurar'); Icone = 'M4,12 A8,8 0 1 0 12,4 H5 M8,1 L5,4 L8,7 M12,8 V13 L15,15'
        Texto = 'Cada mudança guarda o valor que estava antes. Desfaça uma ou todas.' }
-    @{ Id = 'config'; Grupo = 'Seu PC'; Nome = 'Configurações'; Apelidos = @('mitos'); Icone = 'M12,9 A3,3 0 1 0 12,15 A3,3 0 1 0 12,9 Z M12,2 V6 M12,18 V22 M2,12 H6 M18,12 H22 M5,5 L8,8 M16,16 L19,19 M19,5 L16,8 M8,16 L5,19'
-       Texto = 'Como o Grabe Boost se comporta e o que ficou de fora de propósito.' }
+    @{ Id = 'config'; Grupo = 'Seu PC'; Nome = 'Configurações'; Icone = 'M12,9 A3,3 0 1 0 12,15 A3,3 0 1 0 12,9 Z M12,2 V6 M12,18 V22 M2,12 H6 M18,12 H22 M5,5 L8,8 M16,16 L19,19 M19,5 L16,8 M8,16 L5,19'
+       Texto = 'Como o Grabe Boost se comporta: bandeja, início com o Windows e o que aparece nas páginas.' }
 )

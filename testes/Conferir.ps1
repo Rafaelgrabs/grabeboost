@@ -73,7 +73,6 @@ foreach ($a in $script:Catalogo) {
     }
     catch { Add-Log "ERRO | $($a.Id) | $($r.ElapsedMilliseconds) ms | $($_.Exception.Message)" }
 }
-Invoke-Leitura 'outro otimizador' { $s = Get-SinalTogs; "Instalado=$($s.Instalado) Mexeu=$($s.Mexeu) Plano=$($s.Plano)" }
 Invoke-Leitura 'atestação do TPM' { "Resultado=$(Get-Cs2TpmAtestacao) Informacao=$(Get-Cs2TpmInformacao)"; $e = Get-Cs2TpmEvento; "Evento: $($e.Data) $($e.Texto)"; Get-Cs2TpmFerramenta }
 Invoke-Leitura 'driver no site da NVIDIA' { Get-ManutNvidia | Format-List }
 Invoke-Leitura 'proteção do sistema' { "Desligada=$(Test-ManutProtecaoDesligada)" }

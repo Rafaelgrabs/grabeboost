@@ -211,7 +211,7 @@ $script:GpuAjustes = @(
        Avisos = { param($d) 'É o oposto do ajuste "Desligar HAGS". Use só um dos dois.' }
        Ops = @(@{ T = 'Reg'; P = $script:GpuDriver; N = 'HwSchMode'; K = 'DWord'; V = 2 }) }
     @{ Id = 'gpu-latencia'; Icone = 'E945'; Curto = 'Latência da GPU'; Nome = 'Latência mínima de energia da GPU (20 chaves)'; Pagina = 'gpu'; Grupo = 'Placa de vídeo'; Selo = 'testar'; Rec = $false; Risco = 'arriscado'; Reinicio = $true
-       Texto = 'Pede ao Windows para não deixar a placa entrar em repouso profundo. São chaves sem documentação da Microsoft e sem medição que eu tenha achado.'
+       Texto = 'Pede ao Windows para não deixar a placa entrar em repouso profundo. São chaves sem documentação da Microsoft e sem medição pública do ganho.'
        Requisitos = { param($d) "$($d.Gpu)" -notmatch 'Radeon|AMD' }
        Avisos = {
            param($d)
@@ -239,7 +239,7 @@ $script:GpuAjustes = @(
        Avisos = {
            param($d)
            if ($d.Notebook) { 'Não recomendado em notebook: esquenta e gasta bateria.' }
-           if ("$($d.Cpu)" -match 'Ryzen') { 'No Ryzen, os testes que achamos mostram pouca ou nenhuma diferença em jogos, com mais consumo parado.' }
+           if ("$($d.Cpu)" -match 'Ryzen') { 'No Ryzen, os testes públicos mostram pouca ou nenhuma diferença em jogos, com mais consumo parado.' }
        }
        Depois = { Remove-GpuPlanoParado }
        Ops = @(

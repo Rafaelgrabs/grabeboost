@@ -1,14 +1,13 @@
 # Pesquisa: o que otimiza um PC para CS2
 
-Feita em 28/12/2026, com um PC de Ryzen 5000, GeForce RTX e Windows 11 como referência.
+Feita em 28/12/2026. Vale para PCs com Windows 10 ou 11, com processador AMD ou Intel. O app lê o hardware de cada PC e só mostra o que se aplica a ele.
 
 ## Quanto confiar
 
-A maior parte do que existe na internet sobre "tweaks" é de sites que vendem otimizadores e não mostram medição. Dei peso maior a Valve, Microsoft e testes com números. Três pontos fracos:
+A maior parte do que existe na internet sobre "tweaks" é de sites que vendem otimizadores e não mostram medição. Dei peso maior a Valve, Microsoft e testes com números. Dois pontos fracos:
 
 - As páginas oficiais do FACEIT bloquearam a leitura automática. O que está aqui sobre TPM, Secure Boot, IOMMU e VBS vem de dois guias de terceiros que concordam entre si.
-- A página da Gigabyte também bloqueou. As versões de BIOS vieram do resumo de busca. Os caminhos de menu vêm de um guia e de conhecimento geral de placas Gigabyte AM4, não do manual de cada placa.
-- Não achei nenhum teste de CS2 com exatamente o processador e a placa de vídeo de referência. Por isso o app tem a página de medição.
+- Os testes públicos usam poucos modelos de processador e placa de vídeo, e o resultado muda de PC para PC. Por isso o app tem a página de medição.
 
 ## O que entrou
 
@@ -36,4 +35,4 @@ A maior parte do que existe na internet sobre "tweaks" é de sites que vendem ot
 
 ## Onde está o limite
 
-No CS2, o processador costuma ser o limite, e o cache L3 pesa muito. O Ryzen 5 5500, por exemplo, tem 16 MB, metade do 5600. As comparações que achei divergem nos números, mas concordam na direção: um Ryzen com 3D V-Cache no mesmo soquete rende bem mais no CS2 do que qualquer ajuste de software.
+No CS2, o processador costuma ser o limite, e o cache L3 pesa muito. As comparações que achei divergem nos números, mas concordam na direção: um processador com mais cache L3, como os Ryzen com 3D V-Cache, rende bem mais no CS2 do que qualquer ajuste de software.

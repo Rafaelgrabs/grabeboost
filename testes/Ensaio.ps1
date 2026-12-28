@@ -115,7 +115,7 @@ $janela.Close(); Invoke-Pausa 100; Confirm-Que 'fechar esconde em vez de sair' (
 Show-Janela; Invoke-Pausa 200; Confirm-Que 'a janela volta' ($janela.IsVisible -and -not $script:Sinc.Pausa)
 Invoke-Linha 'res:inicio'; Confirm-Que 'abrir com o Windows desliga' (-not (Test-Ligada 'res:inicio'))
 Step-Pagina 'drivers'; Invoke-Linha 'nvidia' '1'; Confirm-Que 'driver da NVIDIA aparece com botão' ((Get-Linha 'nv:pagina').Nome -match '621.47')
-Step-Pagina 'modojogo'; Confirm-Que 'avisa para usar um só Modo Jogo' ([bool]@($ui.lstSecoes.ItemsSource | Where-Object { $_.Id -eq 'togs' }).Count)
+Step-Pagina 'modojogo'; Confirm-Que 'avisa para usar um só Modo Jogo, sem citar marca' (@($ui.lstSecoes.ItemsSource | Where-Object { $_.Id -eq 'geral' })[0].Nota -match 'outro otimizador')
 $hist = @(Read-Historico 500); Confirm-Que 'histórico tem ajuste, limpeza e partida' (@($hist | Where-Object { $_.Tipo -eq 'ligar' }).Count -gt 3 -and @($hist | Where-Object { $_.Tipo -eq 'limpeza' }).Count -and @($hist | Where-Object { $_.Nome -match 'abriu' }).Count)
 Step-Pagina 'backup'; Confirm-Que 'histórico aparece em Backup' (@(($ui.lstSecoes.ItemsSource | Where-Object { $_.Id -eq 'historico' }).Itens).Count -gt 5); $script:RespostaDialogo = $true; Invoke-Linha 'historico' '1'; Confirm-Que 'limpar o histórico' (-not @(Read-Historico).Count)
 
