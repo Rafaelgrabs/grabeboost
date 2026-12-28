@@ -47,9 +47,9 @@ function Get-ManutPontos { return $script:PontosFalsos }
 function Test-ManutProtecaoDesligada { return Test-Path -LiteralPath (Join-Path $script:Motor.Dados 'desligada.txt') }
 function New-ManutPontoRestauracao([string]$Nome) { if (Test-ManutProtecaoDesligada) { throw 'A proteção está desligada.' }; $script:PontosFalsos = @([pscustomobject]@{ Numero = $script:PontosFalsos.Count + 1; Nome = $Nome; Data = (Get-Date) }) + $script:PontosFalsos }
 function Enable-ManutProtecao { [IO.File]::Delete((Join-Path $script:Motor.Dados 'desligada.txt')); 'Proteção do sistema ligada.' }
-$script:ResFalso = $false
-function Get-ResEstado { @{ Ligado = $script:ResFalso; Pasta = 'C:\Program Files\GrabeBoost'; Desatualizado = $false; OutraConta = $false } }
-function Enable-ResInicio { $script:ResFalso = $true; 'O Grabe Boost vai abrir na bandeja quando você entrar no Windows.' }
+$script:ResFalso = $false; $script:ResFalta = $false
+function Get-ResEstado { @{ Ligado = $script:ResFalso; Existe = $script:ResFalso; Nova = $false; Falta = $script:ResFalta; Pasta = 'C:\Program Files\GrabeBoost'; Desatualizado = $false; OutraConta = $false } }
+function Enable-ResInicio { if (Test-Path -LiteralPath (Join-Path $script:Motor.Dados 'inicio-falha.txt')) { throw 'Falha de mentira.' }; $script:ResFalso = $true; $script:ResFalta = $false; 'O Grabe Boost vai abrir na bandeja quando você entrar no Windows.' }
 function Disable-ResInicio { $script:ResFalso = $false; 'O Grabe Boost não abre mais com o Windows.' }
 function Get-ManutNvidia { [pscustomobject]@{ Estado = 'novo'; Placa = 'NVIDIA GeForce RTX 4060'; Instalada = '596.21'; Nova = '621.47'; Data = [datetime]'2026-12-01'; Texto = 'Há a versão 621.47. Você usa a 596.21.'; Pagina = 'https://www.nvidia.com/Download/index.aspx' } }
 function Get-SinalTogs { @{ Instalado = $true; Mexeu = $true; Plano = $false } }

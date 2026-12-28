@@ -207,11 +207,13 @@ function Get-SecoesJogos($b) {
 function Get-SecoesModoJogo($b) {
     $on = [bool]$script:Mj.Ativo
     $txt = if (-not $on) { 'Desligado: abrir um jogo não muda nada.' } elseif ($script:Passo.Jogo) { "$($script:Passo.Jogo) aberto: $(Format-Plural @($script:Passo.Ligados).Count 'ajuste valendo' 'ajustes valendo')." } else { 'Esperando um jogo abrir. Quando fechar, tudo volta ao que era.' }
+    $i = Get-Extra 'inicio'
+    $falta = if (-not $on) { '' } elseif ($i -and -not $i.Ligado) { 'O app não está abrindo com o Windows. Depois de reiniciar, abra o Grabe Boost antes de jogar.' } elseif (-not $script:Tela.bandeja) { 'Fechar a janela encerra o app, e o Modo Jogo para. Minimize, ou ligue a bandeja em Configurações.' } else { '' }
     if ($script:Togs.Instalado) { New-Secao 'togs' 'Você também tem o TogsBoost' @(New-PecaEstado 'Use o Modo Jogo de um só' 'Os dois mexem nas mesmas opções quando o jogo abre e fecha. Com os dois ligados, um pode guardar como original o valor que o outro pôs. Escolha um e desligue o outro.' 'atencao') }
     New-Secao 'geral' 'Chave geral' @(
-        (New-Peca @{ Id = 'mj:ativo'; Tipo = 'chave'; Nome = 'Usar o Modo Jogo'; Texto = $txt; Ligado = $on; Ocupado = $script:Mudando.ContainsKey('mj:ativo'); Pode = Test-Pode 'mj:ativo'; Valor = $(if ($script:Passo.Jogo) { 'Valendo agora' } else { '' }); ValorCor = $Menta })
+        (New-Peca @{ Id = 'mj:ativo'; Tipo = 'chave'; Nome = 'Usar o Modo Jogo'; Texto = $txt; Aviso = $falta; Ligado = $on; Ocupado = $script:Mudando.ContainsKey('mj:ativo'); Pode = Test-Pode 'mj:ativo'; Valor = $(if ($script:Passo.Jogo) { 'Valendo agora' } else { '' }); ValorCor = $Menta })
         (New-Peca @{ Id = 'mj:ram'; Tipo = 'chave'; Nome = 'Limpar a RAM sozinho'; Texto = "Só quando passa de $([int]$script:Mj.RamUsoMinimo)% de uso, a cada $([int]$script:Mj.RamMinutos) minutos, e nunca com jogo aberto."; Aviso = 'Não espere ganho: o Windows usa a memória livre como cache.'; Ligado = [bool]$script:Mj.RamAgendada; Ocupado = $script:Mudando.ContainsKey('mj:ram'); Pode = Test-Pode 'mj:ram' })
-        (New-Peca @{ Id = 'ir:config'; Tipo = 'acao'; Nome = 'Deixar sempre pronto'; Texto = 'O Modo Jogo só funciona com o app aberto. Em Configurações ele pode abrir com o Windows, na bandeja.'; Acao = 'Abrir' })
+        (Get-PecaInicio)
     )
     Get-SecoesDados 'modojogo' $b | ForEach-Object { if ($_.Id -eq 'g:Durante o jogo') { $_.Nota = 'Aqui a chave é a sua escolha. O ajuste só vale com um jogo aberto e a chave geral ligada.' }; $_ }
 }
@@ -356,6 +358,7 @@ function Get-PecaInicio {
     $d = $x.Dados; $h.Ligado = [bool]$d.Ligado; $h.Ocupado = $script:Mudando.ContainsKey('res:inicio'); $h.Pode = Test-Pode 'res:inicio'
     if ($d.OutraConta) { $h.Pode = $d.Ligado -and $h.Pode; $h.Aviso = 'Sua conta do Windows não é administradora, então o Windows pediria a senha a cada login.' }
     New-Peca $h
+    if ($d.Nova) { return New-Peca @{ Nome = 'O app que abre com o Windows é mais novo que este'; Texto = "Você abriu uma versão antiga. Para usar a nova, saia desta e abra a de $($d.Pasta)." } }
     if ($d.Desatualizado) { New-Peca @{ Id = 'res:atualizar'; Tipo = 'acao'; Nome = 'A cópia que abre com o Windows é diferente desta'; Texto = "Ela fica em $($d.Pasta). Atualize para as duas ficarem iguais."; Acao = 'Atualizar'; Pode = Test-Pode 'res:inicio' } }
 }
 $TiposHistorico = @{ ligar = 'Ligado'; desfazer = 'Desfeito'; limpeza = 'Limpeza'; driver = 'Driver'; programa = 'Programa'; jogo = 'Modo Jogo'; acao = 'Ação' }
@@ -374,6 +377,7 @@ function Get-SecoesConfig {
         (New-Peca @{ Nome = 'Ponto de restauração antes de mudar'; Texto = 'Sempre. Sem um ponto do Windows das últimas 24 horas, o app não muda nada. Desfazer nunca depende disso.'; Valor = 'Obrigatório'; ValorCor = $Menta })
         (New-Peca @{ Id = 'cfg:arriscados'; Tipo = 'chave'; Nome = 'Mostrar ajustes arriscados em Tweaks'; Texto = 'Eles nunca entram nos recomendados.'; Ligado = $script:Tela.arriscados })
         (New-Peca @{ Id = 'app:atalho'; Tipo = 'acao'; Nome = 'Atalho na área de trabalho'; Texto = 'Abre o Grabe Boost pelo ícone, sem terminal.'; Acao = 'Criar' })
+        (New-Peca @{ Nome = "Versão $Versao"; Texto = 'Ao abrir uma versão mais nova, a cópia que inicia com o Windows é atualizada junto.' })
         (New-Peca @{ Nome = 'Módulos carregados'; Texto = $(if ($script:Listas.Modulos) { $script:Listas.Modulos -join ', ' } else { 'Nenhum além do básico' }); Aviso = $(if ($script:Listas.Erros) { "Avisos: $($script:Listas.Erros -join '; ')" } else { '' }); Valor = "$($script:Catalogo.Count) ajustes"; ValorCor = $Fraco })
     )
     New-Secao 'mitos' 'Não espere milagre' @($script:Mitos | ForEach-Object { New-Peca @{ Nome = $_[0]; Texto = $_[1]; Valor = $_[2]; ValorCor = $(if ($_[2] -eq 'Deixe ligado') { $Menta } else { $Ambar }) } }) @{ Nota = 'Ajustes populares que rendem pouco, nada, ou atrapalham no seu caso.' }

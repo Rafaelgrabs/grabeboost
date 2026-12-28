@@ -24,7 +24,21 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 
 ## Novidades
 
-### 28/12/2026 · Windows 10
+### 28/12/2026 · Abre sozinho com o Windows (versão 2026.12.28.2)
+
+- **Início automático já ligado.** Na primeira abertura como administrador, o app liga **Abrir com o Windows** e a bandeja, porque o Modo Jogo só funciona com ele aberto. Um aviso conta isso uma vez e traz o botão **Desligar**.
+- **A sua escolha fica.** Se você desligar, nenhuma versão nova liga de novo.
+- **A cópia se atualiza.** Ao abrir uma versão mais nova, a cópia que inicia com o Windows é trocada por ela. Uma pasta antiga não substitui uma cópia mais nova.
+- **O Modo Jogo avisa.** Se o início automático estiver desligado, a página diz que você precisa abrir o app antes de jogar. O Modo Jogo em si continua desligado até você ligar.
+
+> [!NOTE]
+> Se a versão que você baixou antes estiver na bandeja, clique no ícone dela com o botão direito e escolha **Sair** antes de abrir esta.
+
+<img src="docs/telas/config.png" width="900" alt="Página Configurações, com a bandeja e o Abrir com o Windows ligados e o número da versão">
+
+<details>
+<summary><b>28/12/2026 · Windows 10</b></summary>
+<br>
 
 - **Funciona a partir do Windows 10 2004.** A versão recomendada no Windows 10 é a 22H2. Em versões mais antigas, o app avisa e não abre, porque faltam comandos do Windows que ele usa. Desfazer continua permitido.
 - **Cada Windows com a sua chave.** Notícias e interesses, que no Windows 11 virou Widgets, e a busca do Bing usam o caminho certo em cada versão. Dá para desfazer mesmo depois de atualizar do 10 para o 11.
@@ -34,12 +48,14 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 
 <img src="docs/telas/windows10.png" width="900" alt="Página Análise de saúde num Windows 10 de exemplo, com o aviso sobre a versão que o FACEIT aceita">
 
+</details>
+
 <details>
 <summary><b>28/12/2026 · Mais proteção e Modo Jogo sozinho</b></summary>
 <br>
 
 - **Ponto de restauração obrigatório.** Antes de ligar um ajuste, o app confere se há um ponto do Windows das últimas 24 horas e cria um se faltar. Sem ele, nenhum ajuste é ligado. Desfazer continua livre.
-- **Bandeja e Abrir com o Windows.** O app pode ficar ao lado do relógio e abrir junto com o Windows, para o Modo Jogo funcionar sem você lembrar. As duas opções começam desligadas.
+- **Bandeja e Abrir com o Windows.** O app pode ficar ao lado do relógio e abrir junto com o Windows, para o Modo Jogo funcionar sem você lembrar. Nesta versão, as duas opções começavam desligadas.
 - **Histórico de 30 dias.** A página Backup mostra o que foi ligado, desfeito e limpo, com data e resultado. Fica só no seu PC.
 - **Atestação do TPM.** O checklist do FACEIT agora confere também se o TPM está pronto para ela.
 - **Driver direto da NVIDIA.** O app consulta a versão mais nova para a sua placa e abre a página oficial. Baixar e instalar é com você.
@@ -47,8 +63,6 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 - **Aviso de outro otimizador.** Se outro programa conhecido já ligou um ajuste, o app avisa que não tem o valor original.
 
 <img src="docs/telas/backup.png" width="900" alt="Página Backup, com os pontos de restauração e o histórico do que foi feito">
-<br><br>
-<img src="docs/telas/config.png" width="900" alt="Página Configurações, com as opções de bandeja, Abrir com o Windows e ponto de restauração obrigatório">
 
 </details>
 
@@ -107,9 +121,9 @@ As dicas mudam com o que o app encontra: Intel ou AMD, notebook, Ryzen X3D, pouc
 
 ### Modo Jogo
 
-Começa desligado. Você escolhe os ajustes, e eles só valem com um jogo aberto. Se o app fechar no meio da partida por uma queda, ele desfaz o que ficou ligado na próxima vez que abrir. O Grabe Boost precisa ficar aberto, minimizado ou na bandeja.
+A chave geral começa desligada. Você escolhe os ajustes, e eles só valem com um jogo aberto. Se o app fechar no meio da partida por uma queda, ele desfaz o que ficou ligado na próxima vez que abrir. O Grabe Boost precisa ficar aberto, minimizado ou na bandeja.
 
-Para não precisar lembrar, ligue **Abrir com o Windows** em Configurações. O app passa a abrir escondido na bandeja, ao lado do relógio, sem pedir permissão a cada vez. Essa opção começa desligada. Ela cria uma tarefa agendada com permissão de administrador e uma cópia do app em `C:\Program Files\GrabeBoost`, onde só administradores podem mexer.
+Por isso o app liga **Abrir com o Windows** na primeira abertura como administrador e avisa na hora. Ele passa a abrir escondido na bandeja, ao lado do relógio, sem pedir permissão a cada vez. Para isso, cria uma tarefa agendada com permissão de administrador e uma cópia do app em `C:\Program Files\GrabeBoost`, onde só administradores podem mexer. Você pode desligar no próprio aviso, na página Modo Jogo ou em Configurações.
 
 <img src="docs/telas/modojogo.png" width="900" alt="Página Modo Jogo, com a chave geral e os ajustes que valem durante o jogo">
 
@@ -135,6 +149,7 @@ Para não precisar lembrar, ligue **Abrir com o Windows** em Configurações. O 
 2. Clique com o botão direito no ZIP, abra **Propriedades**, marque **Desbloquear** se a opção aparecer e confirme.
 3. Extraia a pasta inteira para um lugar fixo. O `.exe` precisa dos outros arquivos ao lado dele.
 4. Abra o **`GrabeBoost.exe`** e aceite o pedido de administrador. Se você recusar, o app abre em modo leitura.
+5. Leia o aviso sobre abrir com o Windows. Escolha **Entendi** para manter ou **Desligar** se não quiser.
 
 Para ter um ícone na área de trabalho, abra `Criar atalho.cmd`.
 
@@ -163,14 +178,15 @@ Para ter um ícone na área de trabalho, abra `Criar atalho.cmd`.
 
 - **Um ajuste:** desligue a chave ou use a página **Backup**.
 - **Tudo:** use **Desfazer tudo** em **Backup**, ou abra `Desfazer tudo.cmd` com o app fechado. Se ele estiver na bandeja, clique no ícone com o botão direito e escolha **Sair**. Desfazer não depende de ponto de restauração.
-- **Remover o app:** desligue **Abrir com o Windows**, desfaça tudo, reinicie e só então apague a pasta do app e `C:\ProgramData\GrabeBoost`. O backup fica nessa segunda pasta: sem ela, não há como desfazer pelo app.
+- **Remover o app:** desligue **Abrir com o Windows** (isso remove a tarefa agendada e a cópia em `C:\Program Files\GrabeBoost`), desfaça tudo, reinicie e só então apague a pasta do app e `C:\ProgramData\GrabeBoost`. O backup fica nessa segunda pasta: sem ela, não há como desfazer pelo app.
 
 ## Segurança
 
 | O app faz | O app não faz |
 |---|---|
 | Guarda o valor original antes de cada ajuste | Gravar na BIOS |
-| Só muda ajustes com um ponto de restauração recente | Abrir com o Windows sem você pedir |
+| Só muda ajustes com um ponto de restauração recente | Religar o início com o Windows depois que você desligar |
+| Liga o início com o Windows na primeira abertura e avisa | |
 | Mostra a lista antes de limpar arquivos ou registro | Tocar em senhas, cookies ou histórico dos navegadores |
 | Faz um backup `.reg` antes de limpar o registro | Alterar os arquivos de programa do CS2: só opções de vídeo, opções de inicialização na Steam e cache de shaders |
 | Pede confirmação nos ajustes arriscados | Coletar ou enviar dados de uso |
@@ -193,13 +209,14 @@ O histórico fica só no seu PC.
 
 | Item | Situação |
 |---|---|
-| Testes automáticos com registro e sistema simulados | ✅ 1.569 verificações passaram |
-| Cliques na janela com um PC de exemplo | ✅ 67 verificações passaram em cada modo, Windows 10 e 11 simulados |
+| Testes automáticos com registro e sistema simulados | ✅ 1.578 verificações passaram |
+| Cliques na janela com um PC de exemplo | ✅ 75 verificações passaram em cada modo, Windows 10 e 11 simulados |
 | Conferência só de leitura num Windows 11 real | ✅ Sem falhas, numa versão anterior a esta |
 | Abrir esta versão e o `.exe` num Windows real | ⏳ Falta confirmar |
 | Qualquer uso num Windows 10 real | ⏳ Falta confirmar |
 | Ligar e desfazer ajustes num Windows real | ⏳ Falta confirmar |
-| Ponto de restauração, bandeja e Abrir com o Windows num Windows real | ⏳ Falta confirmar |
+| Abrir sozinho depois de reiniciar um Windows real | ⏳ Falta confirmar |
+| Ponto de restauração e bandeja num Windows real | ⏳ Falta confirmar |
 | Consulta do driver NVIDIA e atestação do TPM num Windows real | ⏳ Falta confirmar |
 | Modo Jogo com o CS2 e o FACEIT abertos | ⏳ Falta confirmar |
 | Ganho de FPS | ⏳ Nenhuma medição feita |

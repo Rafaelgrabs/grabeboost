@@ -7,6 +7,14 @@ $script:ResItens = 'GrabeBoost.ps1', 'GrabeBoost.exe', 'GrabeBoost.cmd', 'Desfaz
 $script:ResGravar = [int]0x000D0156   # criar, gravar, apagar, mudar atributos, permissões ou dono
 $script:ResDonos = 'S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'   # Administradores, Sistema, TrustedInstaller
 
+# ----- Versão -----
+# O número fica em nucleo\versao.txt e precisa subir a cada publicação: é ele que diz qual cópia é a mais nova. Sem o arquivo, é uma versão antiga.
+function Read-ResVersao([string]$arquivo) {
+    try { $v = $null; if ((Test-Path -LiteralPath $arquivo) -and [version]::TryParse([IO.File]::ReadAllText($arquivo).Trim(), [ref]$v)) { return $v } } catch { }
+    return [version]'0.0'
+}
+function Get-ResVersao([string]$pasta) { return Read-ResVersao ([IO.Path]::Combine($pasta, 'nucleo', 'versao.txt')) }
+
 # ----- Acesso ao sistema (trocado nos testes) -----
 function Get-ResDestino { return Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'GrabeBoost' }
 function Get-ResSistema { return [Environment]::SystemDirectory }
@@ -103,7 +111,9 @@ function Copy-ResApp {
 # ----- O que a tela usa -----
 function Get-ResEstado {
     $t = Get-ResTarefa; $d = Get-ResDestino; $on = $t -and "$($t.State)" -ne 'Disabled'
-    return @{ Ligado = [bool]$on; Pasta = $d; Desatualizado = [bool]($on -and -not (Test-ResIgual $script:ResPasta $d)); OutraConta = [bool]($script:Motor.Sid -ne (Get-ResUsuario)) }
+    # Nova: a cópia é mais nova que este app. Falta: a tarefa existe, mas a cópia sumiu ou é mais antiga.
+    $minha = Get-ResVersao $script:ResPasta; $dela = Get-ResVersao $d
+    return @{ Ligado = [bool]$on; Existe = [bool]$t; Nova = [bool]($on -and $dela -gt $minha); Falta = [bool]($on -and $dela -lt $minha); Pasta = $d; Desatualizado = [bool]($on -and -not (Test-ResIgual $script:ResPasta $d)); OutraConta = [bool]($script:Motor.Sid -ne (Get-ResUsuario)) }
 }
 function Enable-ResInicio {
     if (-not $script:Motor.Admin) { throw 'Abra o Grabe Boost como administrador para mudar isto.' }
@@ -114,6 +124,18 @@ function Enable-ResInicio {
     Set-ResTarefa (Join-Path (Get-ResSistema) 'cmd.exe') "/d /c `"`"$p\Abrir escondido.cmd`"`"" $script:Motor.Sid
     if (-not (Get-ResTarefa)) { throw 'O Windows não guardou a tarefa.' }
     return 'O Grabe Boost vai abrir na bandeja quando você entrar no Windows.'
+}
+# Roda sempre que o app abre com administrador. Mantém a cópia em dia e, só na primeira vez, liga o início com o Windows.
+# $decidido: a pessoa já viu o aviso ou já mexeu na opção. Aí a escolha dela fica como está, em qualquer versão.
+function Start-ResPadrao([bool]$decidido) {
+    $e = Get-ResEstado
+    if ($e.Ligado) {
+        $atualizou = $false
+        if ($e.Falta -and -not $e.OutraConta) { [void](Enable-ResInicio); $atualizou = $true }
+        return @{ Fez = $(if ($decidido) { 'nada' } else { 'ja' }); Atualizou = $atualizou; Pasta = $e.Pasta }
+    }
+    $fez = if ($decidido -or $e.Existe) { 'nada' } elseif ($e.OutraConta) { 'outra' } else { [void](Enable-ResInicio); 'ligou' }   # Existe e não está ligada: alguém desativou no Agendador
+    return @{ Fez = $fez; Atualizou = $false; Pasta = $e.Pasta }
 }
 function Disable-ResInicio {
     if (-not $script:Motor.Admin) { throw 'Abra o Grabe Boost como administrador para mudar isto.' }

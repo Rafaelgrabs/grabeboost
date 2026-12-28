@@ -29,6 +29,17 @@ try {
     $script:Motor.Sid = 'S-1-5-21-9'; Confirm-Que 'conta comum elevada por outra: recusa' ((Get-Erro { Enable-ResInicio }) -match 'não é administradora'); $script:Motor.Sid = 'S-1-5-21-0'
     $guarda = $script:ResPasta; $script:ResPasta = $d; [void](Disable-ResInicio); Confirm-Que 'desligar pela própria cópia não apaga o app aberto' (-not $script:T -and (Test-Path $d)); $script:ResPasta = $guarda
     [void](Enable-ResInicio); [void](Disable-ResInicio); Confirm-Que 'desligar tira a tarefa e a cópia' (-not $script:T -and -not (Test-Path $d))
+    # Padrão da primeira abertura e atualização da cópia
+    $v = "$d/nucleo/versao.txt"
+    Confirm-Que 'o app tem número de versão' ((Get-ResVersao $script:ResPasta) -gt [version]'2026.1')
+    Confirm-Que 'quem já decidiu fica desligado' ((Start-ResPadrao $true).Fez -eq 'nada' -and -not $script:T)
+    $script:Motor.Sid = 'S-1-5-21-9'; Confirm-Que 'conta comum: não liga e avisa' ((Start-ResPadrao $false).Fez -eq 'outra' -and -not $script:T); $script:Motor.Sid = 'S-1-5-21-0'
+    Confirm-Que 'primeira abertura liga' ((Start-ResPadrao $false).Fez -eq 'ligou' -and (Get-ResEstado).Ligado)
+    $r = Start-ResPadrao $false; Confirm-Que 'já ligado: só avisa, sem copiar de novo' ($r.Fez -eq 'ja' -and -not $r.Atualizou)
+    [IO.File]::Delete($v); $r = Start-ResPadrao $true; Confirm-Que 'cópia da versão publicada antes, sem número: atualiza sozinha' ($r.Atualizou -and $r.Fez -eq 'nada' -and -not (Get-ResEstado).Desatualizado)
+    [IO.File]::WriteAllText($v, '2099.1.1.1'); $r = Start-ResPadrao $true; Confirm-Que 'pasta antiga não troca uma cópia mais nova' (-not $r.Atualizou -and [IO.File]::ReadAllText($v) -eq '2099.1.1.1' -and (Get-ResEstado).Nova)
+    Remove-Item $d -Recurse -Force; Confirm-Que 'cópia apagada por fora volta' ((Start-ResPadrao $true).Atualizou -and (Test-Path $v))
+    $script:T.State = 'Disabled'; Confirm-Que 'tarefa desativada no Agendador não é religada' ((Start-ResPadrao $false).Fez -eq 'nada' -and $script:T.State -eq 'Disabled')
 }
 finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 "$($script:ok) passaram, $($script:falhas) falharam"

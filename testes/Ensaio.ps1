@@ -65,10 +65,23 @@ Confirm-Que 'filtro Arriscados' ($v.Count -and -not @($v | Where-Object { $_.Sel
 $ui.fTodos.IsChecked = $true; $ui.cxBusca.Text = 'mouse'; Invoke-Pausa 400; Confirm-Que 'busca encontra' ([bool](Get-Linha 'mouse') -and -not (Get-Linha 'widgets'))
 $ui.cxBusca.Text = 'zzzz'; Invoke-Pausa 400; Confirm-Que 'busca vazia avisa' ($ui.txtVazio.Visibility -eq 'Visible'); $ui.cxBusca.Text = ''; Invoke-Pausa 400
 
+# Início com o Windows: liga na primeira abertura, avisa uma vez e nunca religa o que a pessoa desligou
+$script:Tela.bandeja = $false; $falha = Join-Path $script:Motor.Dados 'inicio-falha.txt'; [IO.File]::WriteAllText($falha, '1'); $script:UltimoDialogo = ''
+Request-InicioPadrao; Wait-Fila; Confirm-Que 'falha ao ligar o início não trava nem abre diálogo, e tenta na próxima' (-not $script:UltimoDialogo -and -not $script:Tela.inicioDecidido -and $ui.txtStatus.Text -match 'Não consegui' -and -not $script:Mudando.Count); [IO.File]::Delete($falha)
+$script:RespostaDialogo = $true; Request-InicioPadrao; Wait-Fila; Step-Pagina 'modojogo'
+Confirm-Que 'primeira abertura liga o início e a bandeja, e avisa' ($script:UltimoDialogo -match 'junto com o Windows' -and $script:UltimoDialogo -match 'tarefa agendada' -and $script:UltimoDialogo -match 'Program Files' -and (Test-Ligada 'res:inicio') -and (Read-Tela).bandeja -and (Read-Tela).inicioDecidido)
+$script:UltimoDialogo = ''; Request-InicioPadrao; Wait-Fila; Confirm-Que 'o aviso aparece uma vez só' (-not $script:UltimoDialogo)
+Invoke-Linha 'res:inicio'; Request-InicioPadrao; Wait-Fila; Confirm-Que 'desligado pela pessoa fica desligado' (-not (Test-Ligada 'res:inicio') -and -not $script:UltimoDialogo)
+Set-Tela @{ inicioDecidido = $false }; Request-InicioPadrao; Wait-Fila; Confirm-Que 'quem desligou na versão anterior também não é religado' (-not (Test-Ligada 'res:inicio') -and -not $script:UltimoDialogo -and $script:Tela.inicioDecidido)
+Add-Historico 'acao' 'Abrir com o Windows' $true ''; Set-Tela @{ inicioDecidido = $false; bandeja = $false }; $script:RespostaDialogo = $false; Request-InicioPadrao; Wait-Fila
+Confirm-Que 'Desligar no aviso desfaz os dois' ($script:UltimoDialogo -match 'junto com o Windows' -and -not (Test-Ligada 'res:inicio') -and -not (Read-Tela).bandeja -and (Read-Tela).inicioDecidido)
+$script:UltimoDialogo = ''; Invoke-Linha 'mj:ativo'; Confirm-Que 'Modo Jogo avisa que não volta sozinho depois de reiniciar' ($script:UltimoDialogo -match 'Depois de reiniciar' -and $script:Mj.Ativo -and -not (Test-Ligada 'res:inicio') -and (Get-Linha 'mj:ativo').Aviso -match 'antes de jogar')
+$script:RespostaDialogo = $true; Invoke-Linha 'mj:ativo'; Invoke-Linha 'mj:ativo'; Confirm-Que 'e liga o início se a pessoa aceitar' ($script:Mj.Ativo -and (Test-Ligada 'res:inicio') -and -not (Get-Linha 'mj:ativo').Aviso); Invoke-Linha 'mj:ativo'; Invoke-Linha 'res:inicio'
+
 # Modo Jogo: escolha não aplica nada; com jogo aberto liga, com jogo fechado devolve
 Step-Pagina 'modojogo'; Invoke-Linha 'mj-gpu'
 Confirm-Que 'escolha salva sem mexer no Windows' (-not (Test-Ligada 'mj-gpu') -and (Read-Backup).Count -eq 0); Invoke-Linha 'mj-gpu'
-Invoke-Linha 'mj:ativo'; Confirm-Que 'chave geral liga' ($script:Mj.Ativo -and (Test-Ligada 'mj:ativo'))
+$script:RespostaDialogo = $false; Invoke-Linha 'mj:ativo'; $script:RespostaDialogo = $true; Confirm-Que 'chave geral liga' ($script:Mj.Ativo -and (Test-Ligada 'mj:ativo'))
 $jogo = Join-Path $script:Motor.Dados 'jogo.txt'; [IO.File]::WriteAllText($jogo, '1'); Request-Passo; Wait-Fila; Invoke-Pausa 60
 Confirm-Que 'jogo abriu: ajustes valendo' ($script:Passo.Jogo -eq 'Counter-Strike 2' -and @($script:Passo.Ligados).Count -gt 2 -and (Get-Linha 'mj-gpu').Valor -eq 'Valendo agora')
 Step-Pagina 'backup'; Confirm-Que 'o que o Modo Jogo liga não tem botão de desfazer' ((Get-Linha 'volta:mj-gpu').Tipo -eq 'leitura'); Step-Pagina 'modojogo'

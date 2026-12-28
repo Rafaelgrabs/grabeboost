@@ -30,7 +30,16 @@ function Send-Mostrar {
     }
     return $false
 }
-if (-not $admin -and -not $Captura -and -not $DesfazerTudo -and (Send-Mostrar)) { exit }
+# A versão nova não pode só mostrar a antiga que ficou na bandeja: ela pede para a antiga sair. Esse pedido só administrador consegue fazer.
+. "$Pasta\nucleo\Residente.ps1"
+$NomeSair = 'Local\GrabeBoost.Sair'
+$Versao = Get-ResVersao $Pasta
+function Test-AbertaAntiga {
+    $d = 'MeuBoost', 'GrabeBoost' | ForEach-Object { Join-Path $env:ProgramData $_ } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1   # a mesma escolha de Initialize-Motor
+    return -not $d -or (Read-ResVersao (Join-Path $d 'aberta.txt')) -lt $Versao
+}
+function Send-Sair { $e = $null; try { if ([Threading.EventWaitHandle]::TryOpenExisting($NomeSair, [ref]$e)) { [void]$e.Set(); $e.Close(); return $true } } catch { }; return $false }
+if (-not $admin -and -not $Captura -and -not $DesfazerTudo -and -not (Test-AbertaAntiga) -and (Send-Mostrar)) { exit }
 if (-not $admin -and -not $Captura) {
     $a = "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File `"$PSCommandPath`" -Sid $Sid"
     if ($DesfazerTudo) { $a += ' -DesfazerTudo' }
@@ -59,8 +68,10 @@ if (-not $Captura -and -not $DesfazerTudo) {
 $mutex = New-Object Threading.Mutex $false, 'Local\MeuBoost'
 if (-not $Captura) {
     $livre = $false; try { $livre = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $livre = $true }
-    if (-not $livre -and ($Escondido -or (-not $DesfazerTudo -and (Send-Mostrar)))) { exit }
-    if (-not $livre) { [Windows.MessageBox]::Show($(if ($DesfazerTudo) { 'Feche o Grabe Boost antes de desfazer tudo. Se ele está na bandeja, ao lado do relógio, clique com o botão direito e escolha Sair.' } else { 'O Grabe Boost já está aberto.' }), $NomeApp) | Out-Null; exit }
+    if (-not $livre -and ($Escondido -or (-not $DesfazerTudo -and -not (Test-AbertaAntiga) -and (Send-Mostrar)))) { exit }
+    if (-not $livre -and $admin -and (Send-Sair)) { try { $livre = $mutex.WaitOne(30000) } catch [Threading.AbandonedMutexException] { $livre = $true } }
+    if (-not $livre) { [Windows.MessageBox]::Show("O Grabe Boost já está aberto$(if (-not $DesfazerTudo) { ', talvez em outra versão' }). Se ele está na bandeja, ao lado do relógio, clique no ícone com o botão direito e escolha Sair. Depois abra de novo.", $NomeApp) | Out-Null; exit }
+    if ($admin -and -not $DesfazerTudo) { try { [void][IO.Directory]::CreateDirectory($script:Motor.Dados); [IO.File]::WriteAllText((Join-Path $script:Motor.Dados 'aberta.txt'), "$Versao") } catch { } }
 }
 if ($DesfazerTudo) {
     . "$Pasta\nucleo\Integracao.ps1"
@@ -273,7 +284,7 @@ function Format-Plural([int]$n, [string]$um, [string]$varios) { if ($n -eq 1) { 
 # ---------- Preferências da tela ----------
 $script:ArquivoTela = Join-Path $script:Motor.Dados 'tela.json'
 function Read-Tela {
-    $c = @{ bandeja = $false; arriscados = $true }
+    $c = @{ bandeja = $false; arriscados = $true; inicioDecidido = $false }   # inicioDecidido: já viu o aviso de abrir com o Windows, ou já mexeu na opção
     try { if (Test-Path -LiteralPath $script:ArquivoTela) { $j = [IO.File]::ReadAllText($script:ArquivoTela) | ConvertFrom-Json; foreach ($k in @($c.Keys)) { if ($null -ne $j.$k) { $c[$k] = [bool]$j.$k } } } } catch { }
     return $c
 }
@@ -373,7 +384,7 @@ $CodExtra = @{
     fundo = '@{ L = @(Get-ManutPastaInicializar) + @(Get-ManutServicos) + @(Get-ManutTarefas) }'; programas = '@{ L = @(Get-ManutProgramas) }'; quarentena = '@{ L = @(Get-ManutQuarentena) }'
     pontos = '$p = @(); if ($script:Motor.Admin) { $p = @(Get-ManutPontos) }; @{ Pontos = $p; Registro = @(Get-ManutRegBackups | ForEach-Object { @{ Nome = $_.Name; Caminho = $_.FullName; Data = $_.LastWriteTime.ToString("dd/MM/yyyy HH:mm") } }) }'
 }
-$ExtrasDaPagina = @{ cs2 = @('cs2'); hardware = @('perif'); bios = @('bios'); analise = @('saude'); drivers = @('drivers'); apps = @('fundo', 'quarentena', 'programas'); backup = @('pontos'); config = @('inicio') }
+$ExtrasDaPagina = @{ cs2 = @('cs2'); hardware = @('perif'); bios = @('bios'); analise = @('saude'); drivers = @('drivers'); apps = @('fundo', 'quarentena', 'programas'); backup = @('pontos'); config = @('inicio'); modojogo = @('inicio') }
 
 . "$Pasta\nucleo\Secoes.ps1"
 
@@ -638,14 +649,59 @@ function Invoke-Chave($p) {
     if ($quer -and $p.Id -notlike 'inicio:*') { $a = $script:Catalogo | Where-Object { $_.Id -eq $p.Id } | Select-Object -First 1; if ($a -and -not (Confirm-Ajuste $a)) { $p.Mudou(); return } }
     $p.Conferir(); Request-Mudanca $p.Id $quer
 }
+function Set-Tela([hashtable]$muda) {
+    try { $t = $script:Tela.Clone(); foreach ($k in $muda.Keys) { $t[$k] = $muda[$k] }; Save-Tela $t; $script:Tela = Read-Tela } catch { Set-Status "Não consegui salvar a preferência: $($_.Exception.Message)" 'erro' }
+}
+# O Modo Jogo só funciona com o app aberto. Por isso, na primeira vez com administrador, o app liga sozinho o início com o Windows
+# e conta isso num aviso. Depois do aviso, ou de qualquer clique na opção, a escolha é da pessoa e nenhuma versão muda.
+function Request-InicioPadrao {
+    if (-not $script:Motor.Admin -or $script:Mudando.ContainsKey('res:inicio')) { return }
+    if (-not $script:Tela.inicioDecidido) {
+        # Quem desligou na versão anterior, que ainda não guardava a escolha, também não é religado.
+        $u = @(Read-Historico 500 | Where-Object { $_.Ok -and $_.Nome -in 'Abrir com o Windows', 'Não abrir mais com o Windows' }) | Select-Object -First 1
+        if ($u -and $u.Nome -ne 'Abrir com o Windows') { Set-Tela @{ inicioDecidido = $true } }
+    }
+    $script:Mudando['res:inicio'] = 'fila'
+    Start-Fundo 'param($d) Start-ResPadrao $d' ([bool]$script:Tela.inicioDecidido) -Grava { param($r, $erro)
+        $script:Mudando.Remove('res:inicio'); Request-Extra 'inicio' -DeNovo
+        if ($erro) { Add-Historico 'acao' 'Preparar o início com o Windows' $false $erro; Update-Pagina; Set-Status 'Não consegui preparar o início com o Windows. O motivo está no histórico, em Backup.' 'erro'; return }
+        $v = $r[$r.Count - 1]
+        if ($v.Atualizou) { Add-Historico 'acao' 'Atualizar a cópia que abre com o Windows' $true "Versão $Versao"; Set-Status 'A cópia que abre com o Windows foi atualizada para esta versão.' }
+        if ($v.Fez -eq 'ligou') { Add-Historico 'acao' 'Abrir com o Windows' $true 'Ligado na primeira abertura'; Set-Tela @{ bandeja = $true } }
+        Update-Pagina; if ($v.Fez -ne 'nada') { Show-AvisoInicio $v }
+    }
+}
+function Show-AvisoInicio($v) {
+    if ($script:DlgQuadro) {   # outro diálogo aberto: este espera, porque a resposta dele vale uma escolha
+        $rel = New-Object Windows.Threading.DispatcherTimer; $rel.Interval = [timespan]::FromSeconds(1); $rel.Tag = $v
+        $rel.Add_Tick({ param($s, $e) if (-not $script:DlgQuadro) { $s.Stop(); Show-AvisoInicio $s.Tag } }); $rel.Start(); return
+    }
+    if ($v.Fez -eq 'outra') {
+        Show-Aviso 'O Modo Jogo só funciona com o Grabe Boost aberto. Sua conta do Windows não é administradora, então ele não consegue abrir sozinho quando o PC liga: abra o app antes de jogar.' 'O app não abre sozinho nesta conta'
+        Set-Tela @{ inicioDecidido = $true }; return
+    }
+    $script:DlgFuga = $false
+    $t = "$(if ($v.Fez -eq 'ligou') { 'Deixei ligado' } else { 'Está ligado' }): quando você entra no Windows, o app abre escondido na bandeja, ao lado do relógio. O Modo Jogo precisa dele aberto para funcionar.$(if ($script:Tela.bandeja) { ' Fechar a janela também só esconde o app; para sair, clique no ícone com o botão direito.' })`n`nPara isso existe uma tarefa agendada do Windows e uma cópia do app em $($v.Pasta).`n`nVocê pode desligar agora ou depois, em Configurações. Se desligar, eu não ligo de novo."
+    $fica = Show-Dialogo 'O Grabe Boost abre junto com o Windows' $t 'Entendi' 'Desligar'
+    if ($fica -or $script:DlgFuga) { Set-Tela @{ inicioDecidido = $true }; return }
+    Set-Tela @{ bandeja = $false }; Request-Inicio $false
+}
 function Request-Inicio([bool]$quer) {
+    Set-Tela @{ inicioDecidido = $true }
     Request-Tarefa 'res:inicio' $(if ($quer) { 'Abrir com o Windows' } else { 'Não abrir mais com o Windows' }) $(if ($quer) { 'Enable-ResInicio' } else { 'Disable-ResInicio' }) $null -Hist 'acao' -Reler @('inicio') -Ctx2 $quer { param($r, $c)
-        if ($c.Ctx2) { try { $t = $script:Tela.Clone(); $t.bandeja = $true; Save-Tela $t; $script:Tela = Read-Tela } catch { } }
+        if ($c.Ctx2) { Set-Tela @{ bandeja = $true } }
         Set-Status ([string]$r[$r.Count - 1])
     }
 }
 function Request-ChaveMj([string]$id, [bool]$quer) {
-    Request-Tarefa $id 'Salvando' 'param($x) if ($x.Id -eq "mj:ativo") { Set-ModojogoAtivo $x.Ligar } else { $c = Read-ModojogoConfig; $c.RamAgendada = $x.Ligar; Save-ModojogoConfig $c }; @{ Mj = Read-ModojogoConfig }' @{ Id = $id; Ligar = $quer } { param($r, $c) $script:Mj = $r[$r.Count - 1].Mj; Set-Status $(if ($c.Id -eq 'mj:ram') { 'Preferência salva.' } elseif ($script:Mj.Ativo) { 'Modo Jogo ligado. Deixe o app aberto, minimizado ou na bandeja.' } else { 'Modo Jogo desligado.' }) }
+    Request-Tarefa $id 'Salvando' 'param($x) if ($x.Id -eq "mj:ativo") { Set-ModojogoAtivo $x.Ligar } else { $c = Read-ModojogoConfig; $c.RamAgendada = $x.Ligar; Save-ModojogoConfig $c }; @{ Mj = Read-ModojogoConfig }' @{ Id = $id; Ligar = $quer } { param($r, $c) $script:Mj = $r[$r.Count - 1].Mj; Set-Status $(if ($c.Id -eq 'mj:ram') { 'Preferência salva.' } elseif ($script:Mj.Ativo) { 'Modo Jogo ligado. Deixe o app aberto, minimizado ou na bandeja.' } else { 'Modo Jogo desligado.' })
+        $i = Get-Extra 'inicio'
+        if ($c.Id -eq 'mj:ativo' -and $script:Mj.Ativo -and $i -and -not $i.Ligado) {
+            Update-Pagina; $t = 'O Modo Jogo só funciona com o Grabe Boost aberto, e ele não está abrindo com o Windows. Depois de reiniciar o PC, o Modo Jogo só volta a funcionar quando você abrir o app.'
+            if ($i.OutraConta) { Show-Aviso $t 'Abra o app antes de jogar' }
+            elseif (Show-Dialogo 'Abrir com o Windows?' "$t`n`nPosso deixar o app abrindo sozinho, escondido na bandeja. Uma cópia dele fica em $($i.Pasta)." 'Abrir com o Windows' 'Deixar assim') { Request-Inicio $true }
+        }
+    }
 }
 function Invoke-Peca($p, $botao) {
     $dois = [string]$botao.Tag -eq '2'
@@ -773,7 +829,7 @@ $ui.btMedir.Add_Click({
 })
 $ui.dlgSim.Add_Click({ Close-Dialogo $true }); $ui.dlgNao.Add_Click({ Close-Dialogo $false })
 $janela.Add_PreviewKeyDown({ param($s, $e)
-    if ($e.Key -eq 'Escape' -and $ui.camada.Visibility -eq 'Visible') { $e.Handled = $true; Close-Dialogo $false }
+    if ($e.Key -eq 'Escape' -and $ui.camada.Visibility -eq 'Visible') { $e.Handled = $true; $script:DlgFuga = $true; Close-Dialogo $false }
     elseif ($e.Key -eq 'F' -and [Windows.Input.Keyboard]::Modifiers -eq 'Control' -and $ui.camada.Visibility -ne 'Visible') { $e.Handled = $true; Show-Pagina 'tweaks'; [void]$ui.cxBusca.Focus() }
 })
 $ui.btMin.Add_Click({ $janela.WindowState = 'Minimized' }); $ui.btFechar.Add_Click({ $janela.Close() })
@@ -820,6 +876,7 @@ $script:Leu = $false
 $janela.Add_ContentRendered({
     if ($script:Leu) { return }; $script:Leu = $true
     Start-Motorzinho; Request-Dados; Request-Estados; if ($ExtrasDaPagina[$script:Pag]) { foreach ($k in $ExtrasDaPagina[$script:Pag]) { Request-Extra $k } }; Request-Extra 'saude'; Request-Limpeza
+    if (-not $Captura -and $script:Icone) { Request-InicioPadrao }
     [void][MB.Nativo]::Cpu(); $relUso.Start(); [void]$psGpu.BeginInvoke()
 })
 
@@ -875,15 +932,20 @@ $janela.Dispatcher.Add_UnhandledException({ param($s, $e)
 })
 if ($Captura) { . "$Pasta\testes\Captura.ps1"; [Environment]::Exit($script:CodigoSaida) }
 # O aviso que outra abertura do app manda para esta aparecer. O usuário comum pode avisar, e mais nada.
-$aviso = $null
+$aviso = $null; $pedeSair = $null
 if ($script:Motor.Admin) {
     try {
         $novo = $false; $quem = New-Object Security.AccessControl.EventWaitHandleSecurity
         foreach ($r in @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'FullControl'), @('S-1-5-32-544', 'FullControl'), @($Sid, 'Modify, Synchronize')) { $quem.AddAccessRule((New-Object Security.AccessControl.EventWaitHandleAccessRule (New-Object Security.Principal.SecurityIdentifier $r[0]), $r[1], 'Allow')) }
         $aviso = [Threading.EventWaitHandle]::new($false, 'AutoReset', $NomeAviso, [ref]$novo, $quem)
     } catch { $aviso = $null }
+    try {
+        $so = New-Object Security.AccessControl.EventWaitHandleSecurity
+        $so.AddAccessRule((New-Object Security.AccessControl.EventWaitHandleAccessRule (New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'), 'FullControl', 'Allow'))
+        $pedeSair = [Threading.EventWaitHandle]::new($false, 'AutoReset', $NomeSair, [ref]$novo, $so)
+    } catch { $pedeSair = $null }
 }
-$relAbrir = New-Object Windows.Threading.DispatcherTimer; $relAbrir.Interval = [timespan]::FromMilliseconds(400); $relAbrir.Add_Tick({ if ($aviso -and $aviso.WaitOne(0)) { Show-Janela } })
+$relAbrir = New-Object Windows.Threading.DispatcherTimer; $relAbrir.Interval = [timespan]::FromMilliseconds(400); $relAbrir.Add_Tick({ if ($aviso -and $aviso.WaitOne(0)) { Show-Janela }; if ($pedeSair -and $pedeSair.WaitOne(0)) { Close-Tudo } })
 $relAbrir.Start()
 try { New-Bandeja } catch { $script:Icone = $null }
 # Sem ícone na bandeja não haveria como voltar: nesse caso a janela aparece, e fechar fecha mesmo.
