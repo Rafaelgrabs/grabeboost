@@ -178,7 +178,7 @@ Para ter um ícone na área de trabalho, abra `Criar atalho.cmd`.
 
 - **Um ajuste:** desligue a chave ou use a página **Backup**.
 - **Tudo:** use **Desfazer tudo** em **Backup**, ou abra `Desfazer tudo.cmd` com o app fechado. Se ele estiver na bandeja, clique no ícone com o botão direito e escolha **Sair**. Desfazer não depende de ponto de restauração.
-- **Remover o app:** desligue **Abrir com o Windows** (isso remove a tarefa agendada e a cópia em `C:\Program Files\GrabeBoost`), desfaça tudo, reinicie e só então apague a pasta do app e `C:\ProgramData\GrabeBoost`. O backup fica nessa segunda pasta: sem ela, não há como desfazer pelo app.
+- **Remover o app:** desligue **Abrir com o Windows** (isso remove a tarefa agendada), desfaça tudo, reinicie e só então apague a pasta do app, `C:\Program Files\GrabeBoost` se ainda existir, e `C:\ProgramData\GrabeBoost`. O backup fica em `C:\ProgramData\GrabeBoost`: sem essa pasta, não há como desfazer pelo app.
 
 ## Segurança
 
