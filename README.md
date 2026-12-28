@@ -11,6 +11,7 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE)
 ![Interface](https://img.shields.io/badge/interface-WPF-FF5A3C)
 ![Status](https://img.shields.io/badge/status-em%20teste-FFB454)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-3EE0A1)](LICENSE)
 
 [Instalar](#instalar) · [O que ele faz](#o-que-ele-faz) · [Segurança](#segurança) · [Estado do projeto](#estado-do-projeto) · [Perguntas](#perguntas-frequentes)
 
@@ -199,6 +200,6 @@ Achou um problema? [Abra uma issue](https://github.com/Rafaelgrabs/grabeboost/is
 
 O [`PESQUISA.md`](PESQUISA.md) reúne as fontes consultadas, com o grau de confiança de cada uma. Parte dos valores vem de conhecimento geral sobre o Windows e não foi conferida página por página.
 
-A licença ainda não foi definida. Até lá, todos os direitos ficam com o autor.
+O código usa a [licença MIT](LICENSE): você pode usar, modificar e distribuir, desde que mantenha o aviso de autoria. O programa é oferecido sem garantia.
 
 <sub>Projeto independente, sem ligação com Valve, FACEIT, NVIDIA, AMD ou Microsoft. Os nomes citados pertencem aos seus donos.</sub>
