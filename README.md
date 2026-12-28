@@ -13,7 +13,7 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 ![Status](https://img.shields.io/badge/status-em%20teste-FFB454)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-3EE0A1)](LICENSE)
 
-[Instalar](#instalar) · [O que ele faz](#o-que-ele-faz) · [Segurança](#segurança) · [Estado do projeto](#estado-do-projeto) · [Perguntas](#perguntas-frequentes)
+[Novidades](#novidades) · [Instalar](#instalar) · [O que ele faz](#o-que-ele-faz) · [Segurança](#segurança) · [Estado do projeto](#estado-do-projeto) · [Perguntas](#perguntas-frequentes)
 
 <img src="docs/telas/inicio.png" width="900" alt="Tela inicial do Grabe Boost, com os ajustes recomendados que faltam ligar">
 
@@ -21,6 +21,32 @@ Explica cada ajuste, guarda o valor que estava antes e devolve tudo quando você
 
 > [!WARNING]
 > O projeto está em teste. A gravação real dos ajustes ainda não foi confirmada num Windows de verdade. Comece por um ajuste só e confira se ele volta. Os detalhes estão em [Estado do projeto](#estado-do-projeto).
+
+## Novidades
+
+### 28/12/2026 · Mais proteção e Modo Jogo sozinho
+
+- **Ponto de restauração obrigatório.** Antes de ligar um ajuste, o app confere se há um ponto do Windows das últimas 24 horas e cria um se faltar. Sem ele, nenhum ajuste é ligado. Desfazer continua livre.
+- **Bandeja e Abrir com o Windows.** O app pode ficar ao lado do relógio e abrir junto com o Windows, para o Modo Jogo funcionar sem você lembrar. As duas opções começam desligadas.
+- **Histórico de 30 dias.** A página Backup mostra o que foi ligado, desfeito e limpo, com data e resultado. Fica só no seu PC.
+- **Atestação do TPM.** O checklist do FACEIT agora confere também se o TPM está pronto para ela.
+- **Driver direto da NVIDIA.** O app consulta a versão mais nova para a sua placa e abre a página oficial. Baixar e instalar é com você.
+- **Dicas conforme o seu PC.** Os textos mudam para Intel, AMD, notebook, Ryzen X3D, pouca memória e Windows 10.
+- **Aviso de outro otimizador.** Se outro programa conhecido já ligou um ajuste, o app avisa que não tem o valor original.
+
+<img src="docs/telas/backup.png" width="900" alt="Página Backup, com os pontos de restauração e o histórico do que foi feito">
+<br><br>
+<img src="docs/telas/config.png" width="900" alt="Página Configurações, com as opções de bandeja, Abrir com o Windows e ponto de restauração obrigatório">
+
+<details>
+<summary><b>28/12/2026 · Primeira publicação</b></summary>
+<br>
+
+- Mais de 120 ajustes com selo, backup do valor original e desfazer.
+- Páginas de CS2, Modo Jogo, placa de vídeo, guia de BIOS, limpeza, drivers, apps e análise de saúde.
+- Lançador `GrabeBoost.exe`, testes automáticos e código aberto com licença MIT.
+
+</details>
 
 ## Por que ele existe
 
